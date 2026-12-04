@@ -7,18 +7,11 @@ import {
   CheckCircle2,
   Clock3,
   Database,
-  Download,
   RefreshCw,
   ShieldCheck,
   Unplug,
   Upload,
-  X,
 } from 'lucide-react';
-import {
-  createLocalDataBackup,
-  LocalDataBackup,
-  parseLocalDataBackup,
-} from '@/lib/localData';
 import { parseGlucoseCsv, CsvGlucoseImport } from '@/lib/csvImport';
 import styles from './DevicesSection.module.css';
 import ReminderSettings from './ReminderSettings';
@@ -46,24 +39,14 @@ export default function DevicesSection() {
     disconnectNightscout,
     manualReadings,
     importManualReadings,
-    meals,
-    insulinLogs,
-    activityLogs,
-    feedbackList,
-    importLocalDataBackup,
   } = useApp();
 
   const [url, setUrl] = useState(nightscoutUrl);
   const csvSelection = useRef(0);
-  const backupSelection = useRef(0);
   const [csvLoading, setCsvLoading] = useState(false);
-  const [backupLoading, setBackupLoading] = useState(false);
   const [token, setToken] = useState('');
   const [historyLimit, setHistoryLimit] = useState('288');
   const [now, setNow] = useState(Date.now());
-  const [pendingBackup, setPendingBackup] = useState<LocalDataBackup | null>(null);
-  const [backupError, setBackupError] = useState<string | null>(null);
-  const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [pendingCsv, setPendingCsv] = useState<CsvGlucoseImport | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
   const [csvStatus, setCsvStatus] = useState<string | null>(null);
@@ -94,64 +77,6 @@ export default function DevicesSection() {
     setUrl('');
     setToken('');
     setHistoryLimit('288');
-  };
-
-  const handleExport = () => {
-    const backup = createLocalDataBackup({
-      manualReadings,
-      meals,
-      insulinLogs,
-      activityLogs,
-      feedbackList,
-    });
-    const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const fileUrl = URL.createObjectURL(file);
-    const downloadLink = document.createElement('a');
-    downloadLink.href = fileUrl;
-    downloadLink.download = `GlucoNest-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    downloadLink.click();
-    window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-    setBackupError(null);
-    setBackupStatus('Your backup was prepared in this browser. Store the downloaded file somewhere private.');
-  };
-
-  const handleBackupFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const selection = ++backupSelection.current;
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = '';
-    setPendingBackup(null);
-    setBackupError(null);
-    setBackupStatus(null);
-    setBackupLoading(false);
-    if (!file) return;
-    setBackupLoading(true);
-
-    try {
-      if (file.size > 10 * 1024 * 1024) throw new Error('Backup files must be 10 MB or smaller.');
-      const text = await file.text();
-      if (selection !== backupSelection.current) return;
-      const contents: unknown = JSON.parse(text);
-      setPendingBackup(parseLocalDataBackup(contents));
-    } catch (error) {
-      if (selection !== backupSelection.current) return;
-      setBackupError(error instanceof Error ? error.message : 'The selected file could not be read.');
-    } finally {
-      if (selection === backupSelection.current) setBackupLoading(false);
-    }
-  };
-
-  const handleImportBackup = () => {
-    if (!pendingBackup) return;
-    try {
-      importLocalDataBackup(pendingBackup);
-      setBackupStatus('Backup records merged successfully. Records not in the file were kept.');
-      setPendingBackup(null);
-      setBackupError(null);
-    } catch (error) {
-      setBackupError(
-        error instanceof Error ? error.message : 'The backup could not be imported.'
-      );
-    }
   };
 
   const handleCsvFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -192,10 +117,6 @@ export default function DevicesSection() {
     setPendingCsv(null);
     setCsvError(null);
   };
-
-  const backupRecordCount = pendingBackup
-    ? Object.values(pendingBackup.data).reduce((total, records) => total + records.length, 0)
-    : 0;
 
   return (
     <div className={`${styles.workspace} space-y-10 animate-fadeIn`}>
@@ -478,78 +399,12 @@ export default function DevicesSection() {
       <section className="bg-white dark:bg-[var(--surface)] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-7 space-y-4">
         <div>
           <span className={styles.fileIcon}><ShieldCheck size={22} aria-hidden="true" /></span>
-          <div>
-            <h3 className="font-semibold text-slate-900 dark:text-white">Keep a private backup</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Export your personal readings, meals, insulin, activity, and feedback. Restore a GlucoNest JSON backup without removing existing records. Sample data and Nightscout credentials or readings are excluded.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="button-secondary"
-          >
-            <Download className="w-4 h-4" />
-            Export JSON backup
-          </button>
-          <label className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-nest-500">
-            <Upload className="w-4 h-4" />
-            Choose backup file
-            <input
-              type="file"
-              accept="application/json,.json"
-              onChange={(event) => void handleBackupFile(event)}
-              className="sr-only"
-              aria-label="Choose GlucoNest JSON backup"
-            />
-          </label>
-        </div>
-
-        {backupLoading && <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Checking backup…</p>}
-        {pendingBackup && (
-          <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/20 p-4 space-y-3">
-            <p className="text-xs text-amber-900 dark:text-amber-100">
-              This backup contains {backupRecordCount} personal records: {pendingBackup.data.manualReadings.length} glucose readings, {pendingBackup.data.meals.length} meals, {pendingBackup.data.insulinLogs.length} insulin logs, {pendingBackup.data.activityLogs.length} activity logs, and {pendingBackup.data.feedbackList.length} feedback entries.
-            </p>
-            <p className="text-xs text-amber-900 dark:text-amber-100">
-              Confirm to merge by record ID. Matching records will be updated from the backup; records absent from it will be kept.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleImportBackup}
-                className="h-9 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold"
-              >
-                Confirm merge
-              </button>
-              <button
-                type="button"
-                onClick={() => setPendingBackup(null)}
-                className="h-9 px-3 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-100 text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <X className="w-3.5 h-3.5" />
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-
-        {backupError && (
-          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
-            {backupError}
+          <h3 className="font-semibold text-slate-900 dark:text-white">Backups &amp; your data</h3>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Export, restore (including older backups), encrypt or delete your personal records in Privacy &amp; Data.
           </p>
-        )}
-        {backupStatus && (
-          <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
-            {backupStatus}
-          </p>
-        )}
-        <p className="text-[11px] text-slate-600 dark:text-slate-400">
-          JSON files up to 10 MB. Keep backups private: they contain personal health information.
-        </p>
+        </div>
+        <a href="#privacy" className="button-secondary w-fit">Open Privacy &amp; Data</a>
       </section>
       </div>
       <ReminderSettings />

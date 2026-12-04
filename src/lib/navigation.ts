@@ -3,7 +3,7 @@ import type { NavigationSection } from '@/types';
 export const NAVIGATION_SECTIONS: readonly NavigationSection[] = [
   // insights and report resolve to devices where they are unified.
   'home', 'my-day', 'quick-log', 'food-library',
-  'knowledge-hub', 't1d-essentials', 'go-to-doctors', 'about', 'feedback', 'devices', 'legal',
+  'knowledge-hub', 't1d-essentials', 'go-to-doctors', 'about', 'feedback', 'devices', 'privacy', 'legal',
 ];
 
 // Legacy views preserved for backward compatibility with existing links.

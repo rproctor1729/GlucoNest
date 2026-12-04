@@ -18,6 +18,7 @@ export type NavigationSection =
   | 'about'
   | 'feedback'
   | 'devices'
+  | 'privacy'
   | 'legal'
   | 'report';
 

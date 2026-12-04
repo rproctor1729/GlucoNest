@@ -34,6 +34,7 @@ test('insights and report links resolve to unified devices section', () => {
   assert.equal(sectionFromHash('#report'), 'devices');
   assert.equal(sectionFromHash('#my-day/insights'), 'devices');
   assert.equal(sectionFromHash('#my-day/report'), 'devices');
+  assert.equal(sectionFromHash('#privacy'), 'privacy');
   assert.equal(myDayViewFromHash('#insights'), 'insights');
   assert.equal(myDayViewFromHash('#my-day/insights'), 'insights');
   assert.equal(myDayViewFromHash('#report'), 'report');
