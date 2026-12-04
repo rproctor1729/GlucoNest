@@ -1,4 +1,4 @@
-import { Heart, Library, LayoutDashboard, MessageSquare, Package, Settings2, Stethoscope, Utensils, type LucideIcon } from 'lucide-react';
+import { Heart, Library, LayoutDashboard, MessageSquare, Package, Settings2, ShieldCheck, Stethoscope, Utensils, type LucideIcon } from 'lucide-react';
 import { translate, type AppLanguage } from '@/lib/i18n';
 import type { NavigationSection } from '@/types';
 
@@ -16,6 +16,7 @@ export function workspaceNavigation(language: AppLanguage): { main: WorkspaceNav
     ],
     bottom: [
       { id: 'devices', label: translate(language, 'nav.devices'), icon: Settings2 },
+      { id: 'privacy', label: 'Privacy & Data', icon: ShieldCheck },
       { id: 'feedback', label: translate(language, 'nav.feedback'), icon: MessageSquare },
       { id: 'about', label: translate(language, 'nav.about'), icon: Heart },
     ],

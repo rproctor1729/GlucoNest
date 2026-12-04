@@ -12,6 +12,7 @@ const QuickLogSection = dynamic(() => import('@/components/quicklog/QuickLogSect
 const FoodLibrarySection = dynamic(() => import('@/components/food/FoodLibrarySection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
 const AboutSection = dynamic(() => import('@/components/about/AboutSection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
 const FeedbackSection = dynamic(() => import('@/components/feedback/FeedbackSection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
+const PrivacyDataSection = dynamic(() => import('@/components/privacy/PrivacyDataSection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
 const DevicesSection = dynamic(() => import('@/components/devices/DevicesSection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
 import HypoEmergencyModal from '@/components/hypo/HypoEmergencyModal';
 import SectionSkeleton from '@/components/common/SectionSkeleton';
@@ -91,6 +92,7 @@ function MainContent() {
             {activeSection === 'home' ? <HomeSection /> : <WorkspaceHeading />}
             {activeSection === 'my-day' && <MyDaySection />}
             {activeSection === 'devices' && <DevicesSection />}
+            {activeSection === 'privacy' && <PrivacyDataSection />}
             {activeSection === 'quick-log' && <QuickLogSection />}
             {activeSection === 'food-library' && <FoodLibrarySection />}
             {activeSection === 'learn-community' && <LearnCommunitySection />}

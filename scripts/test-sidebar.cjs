@@ -82,7 +82,7 @@ test('sidebar keeps route labels/order and provides only one Log entry', async (
     const bottom = [...document.querySelectorAll('nav[aria-label="More navigation"] a')];
     assert.deepEqual(main.map(link => link.getAttribute('href')), ['#my-day','#food-library','#knowledge-hub','#t1d-essentials','#go-to-doctors']);
     assert.deepEqual(main.map(link => link.getAttribute('aria-label')), ['My Day','Food Library','T1D Knowledge Hub','T1D Essentials','Our Go-To Doctors']);
-    assert.deepEqual(bottom.map(link => link.getAttribute('href')), ['#devices','#feedback','#about']);
+    assert.deepEqual(bottom.map(link => link.getAttribute('href')), ['#devices','#privacy','#feedback','#about']);
     assert.equal(document.querySelectorAll('button[aria-label="Log"]').length, 1);
     assert.equal(document.querySelector('nav a[href="#quick-log"]'), null);
     assert.equal(document.querySelector('a[aria-current="page"]').getAttribute('href'), '#my-day');

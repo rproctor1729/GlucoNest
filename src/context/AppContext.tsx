@@ -157,6 +157,8 @@ interface AppContextType {
   localDataError: string | null;
   dismissLocalDataError: () => void;
   importLocalDataBackup: (backup: LocalDataBackup) => void;
+  /** Removes every personal record and personal setting from this browser. Returns false if storage failed. */
+  deleteAllPersonalData: () => boolean;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -838,6 +840,44 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
 
   const dismissLocalDataError = () => setLocalDataError(null);
 
+  // Personal data = health records, feedback, target range and reminders. Display
+  // preferences (theme, language, unit, text size) are not personal data and stay.
+  const deleteAllPersonalData = () => {
+    const keys = [...Object.values(LOCAL_DATA_KEYS), 'gluconest_target_range', 'gluconest_local_reminders'];
+    let failed = false;
+    for (const key of keys) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch (error) {
+        console.error(`Unable to remove "${key}".`, error);
+        failed = true;
+      }
+    }
+    if (failed) {
+      setLocalDataError('Some data could not be deleted because browser storage is unavailable. Clear this site\'s data in your browser settings.');
+      return false;
+    }
+    // Sample content returns so the app is still explorable; it is clearly labelled as sample data.
+    nightscoutAbort.current?.abort();
+    setNightscoutReadings([]);
+    setNightscoutCredentials(null);
+    setNightscoutUrl('');
+    setConnectionStatus('disconnected');
+    setConnectionError(null);
+    setLastSuccessfulFetch(null);
+    setManualReadings([]);
+    setMeals(initialMockMeals);
+    setInsulinLogs(initialMockInsulin);
+    setActivityLogs([makeDemoActivity()]);
+    setFeedbackList([]);
+    setTargetRange({ low: 70, high: 180 });
+    setDataSource('demo');
+    blockedLocalDataKeys.current.clear();
+    setLocalDataError(null);
+    window.dispatchEvent(new Event('gluconest-reminders-updated'));
+    return true;
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -908,6 +948,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         localDataError,
         dismissLocalDataError,
         importLocalDataBackup,
+        deleteAllPersonalData,
       }}
     >
       {children}
