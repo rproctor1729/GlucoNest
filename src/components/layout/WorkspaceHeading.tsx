@@ -8,6 +8,7 @@ const headings: Partial<Record<NavigationSection, { eyebrow: string; title: stri
   'quick-log': { eyebrow: 'THE LITTLE THINGS ADD UP', title: 'Capture a moment.', description: 'A meal, a reading, a little movement. Keep the context that matters to you.' },
   insights: { eyebrow: 'STEP BACK. SEE A LITTLE MORE.', title: 'Devices & Insights', description: 'Explore your readings over time, manage data sources, and prepare a doctor report.' },
   devices: { eyebrow: 'CONNECTED ON YOUR TERMS', title: 'Devices & Insights', description: 'Explore your readings over time, manage data sources, and prepare a doctor report.' },
+  privacy: { eyebrow: 'YOUR DATA, YOUR DEVICE', title: 'Privacy & Data', description: 'Back up, restore or delete the records stored in this browser.' },
   report: { eyebrow: 'FOR THE NEXT CONVERSATION', title: 'Doctor Report', description: 'Prepare a clear summary of your available readings for your care team.' },
   't1d-essentials': { eyebrow: 'THE LITTLE THINGS', title: 'T1D Essentials', description: 'The little things that make living with T1D easier.' },
   'go-to-doctors': { eyebrow: 'SHARED EXPERIENCES', title: 'Our Go-To Doctors', description: 'Doctors we\'ve met. Experiences we\'ve shared.' },

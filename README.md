@@ -24,6 +24,7 @@ The GitHub Actions workflow runs the same checks for pull requests and pushes to
 
 - Import CSV readings from the Devices & Data Sources section. Files must include a recognizable timestamp (or date) and glucose/value column; optional units may be `mg/dL` or `mmol/L`. CSV data is parsed locally and invalid rows are reported before import.
 - Create a 14-, 30-, or 90-day reading summary in Doctor report and use the browser's print dialog to save it as PDF. The report uses the saved target range and available, dated readings from the active personal data source.
+- **Privacy & Data** (`/#privacy`) exports backups (format version 2, optionally password-encrypted with AES-256-GCM via the Web Crypto API), restores version 1 and 2 backups with validation and duplicate detection, and deletes all personal data after typed confirmation. Sample records and Nightscout credentials or readings are never exported. A forgotten backup password cannot be recovered.
 - There is no cross-device caregiver-sharing feature. Health data is not placed in shareable URLs.
 
 The interface currently provides language selection and translations for key navigation, onboarding, and dashboard labels in English, Hindi, Tamil, Kannada, and Telugu; some detailed sections remain in English.
