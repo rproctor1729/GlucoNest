@@ -35,6 +35,10 @@ The app stores user-entered records in browser local storage. Browser storage is
 
 The `public/_headers` file provides security headers for static hosting providers that support the Cloudflare Pages `_headers` convention. Next.js deployments also receive matching response headers from `next.config.mjs`. Review the CSP if adding a new external integration. The current policy allows HTTPS connections to user-selected Nightscout hosts.
 
+Nightscout status (Devices & Data Sources) shows connection state, last successful sync, latest reading time, data freshness (current up to 10 minutes, delayed up to 30, otherwise labelled as an old reading), available history and anything set aside (duplicates, invalid values, missing or future timestamps, out-of-order responses). Readings dated more than 5 minutes ahead of the device clock are ignored. Sample readings never replace missing personal readings.
+
+Hypo SOS uses an elapsed-time (wall-clock) timer, can sound and vibrate where the browser supports it, and can be minimised to a small timer while you use the app. It cannot alert you if the browser is closed, suspended or the phone is locked. Its emergency wording is awaiting clinical review (`src/data/hypoSos.ts`).
+
 Offline mode is not a real-time glucose monitor. Emergency response should use the user's existing CGM alerts and care plan.
 
 ## Interface and navigation

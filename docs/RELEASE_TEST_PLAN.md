@@ -51,7 +51,7 @@ Rules:
    - confirms no horizontal scroll (document.documentElement.scrollWidth <= window.innerWidth)
    - confirms no console errors
    - clicks each navigation item in the sidebar or bottom bar and confirms the section heading appears within 5 seconds
-   - opens the Hypo SOS modal, checks the timer starts after choosing a carb option, and closes it with Escape
+   - opens the Hypo SOS modal, checks the timer starts after choosing a carb option, and closes it with Escape (while the timer is running, Escape minimises the dialog to a small timer pill instead; "I feel better / Close" stops and resets it)
    - repeats the page load with reduced motion enabled and confirms the skeleton does not animate infinitely
    Run it and report the numbers in a table.
 

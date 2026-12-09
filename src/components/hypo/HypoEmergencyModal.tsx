@@ -1,80 +1,73 @@
 'use client';
 
 import { useModalFocus } from '@/components/common/useModalFocus';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { prepareTimerChime, type ChimeAudioContext, type TimerChime } from '@/utils/timerChime';
+import {
+  createCountdown,
+  formatClock,
+  hasFinished,
+  isRunning,
+  pauseCountdown,
+  remainingSeconds,
+  resetCountdown,
+  startCountdown,
+  type CountdownState,
+} from '@/utils/wallClockTimer';
+import {
+  EMERGENCY_NUMBER,
+  FAST_CARB_AMOUNT_NOTE,
+  FAST_CARB_OPTIONS,
+  HYPO_LOW_MGDL,
+  HYPO_LOW_MMOL,
+  HYPO_SOS_REVIEW,
+  HYPO_SOS_REVIEW_NOTICE,
+  HYPO_TIMER_MINUTES,
+  SEVERE_ACTIONS,
+  SEVERE_SIGNS,
+  TIMER_LIMITS_NOTE,
+} from '@/data/hypoSos';
 import { useApp } from '@/context/AppContext';
 import {
+  Check,
   Clock,
+  Minimize2,
+  Phone,
+  ShieldAlert,
+  Vibrate,
   Volume2,
   VolumeX,
   X,
-  ShieldAlert,
-  Check,
-  Info,
 } from 'lucide-react';
+
+const DURATION_MS = HYPO_TIMER_MINUTES * 60 * 1000;
 
 export default function HypoEmergencyModal() {
   const { isHypoModalOpen, setIsHypoModalOpen } = useApp();
 
-  const [secondsRemaining, setSecondsRemaining] = useState(15 * 60); // 15 min timer
-  const [isTimerRunning, setIsTimerRunning] = useState(false);
-  const chimeRef = useRef<TimerChime | null>(null);
+  // The countdown is derived from wall-clock timestamps, so it stays correct after the
+  // tab was throttled or suspended. The interval below only refreshes what is displayed.
+  const [countdown, setCountdown] = useState<CountdownState>(() => createCountdown(DURATION_MS));
+  const [now, setNow] = useState(() => Date.now());
+  const [finished, setFinished] = useState(false);
   const [carbTaken, setCarbTaken] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [vibrationEnabled, setVibrationEnabled] = useState(true);
   const [soundError, setSoundError] = useState<string | null>(null);
+  const chimeRef = useRef<TimerChime | null>(null);
+  const running = isRunning(countdown);
+  const vibrationSupported = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 
   useEffect(() => () => {
     void chimeRef.current?.cancel();
     chimeRef.current = null;
   }, []);
 
-  // The timer only runs while the modal is open. Closing it stops and resets the timer,
-  // so no chime can sound later from a hidden modal.
-  useEffect(() => {
-    if (!isHypoModalOpen) {
-      setIsTimerRunning(false);
-      setSecondsRemaining(15 * 60);
-      setCarbTaken(null);
-      setSoundError(null);
-      void chimeRef.current?.cancel();
-      chimeRef.current = null;
-      return;
-    }
-
-    let interval: ReturnType<typeof setInterval> | undefined;
-    if (isTimerRunning && secondsRemaining > 0) {
-      interval = setInterval(() => {
-        setSecondsRemaining((prev) => prev - 1);
-      }, 1000);
-    } else if (secondsRemaining === 0 && isTimerRunning) {
-      setIsTimerRunning(false);
-      const chime = chimeRef.current;
-      if (soundEnabled && chime) {
-        chime.play();
-        void chime.status.then((result) => {
-          if (result === 'error') {
-            console.error('The optional timer chime could not be played.');
-            setSoundError('The timer finished, but this browser could not play the optional chime.');
-          }
-        });
-      }
-    }
-    return () => clearInterval(interval);
-  }, [isHypoModalOpen, isTimerRunning, secondsRemaining, soundEnabled]);
-
-  const modalRef = useModalFocus(isHypoModalOpen, () => setIsHypoModalOpen(false));
-
-  if (!isHypoModalOpen) return null;
-
-  const minutes = Math.floor(secondsRemaining / 60);
-  const seconds = secondsRemaining % 60;
-  const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-
-  const cancelChime = () => {
+  const cancelChime = useCallback(() => {
     void chimeRef.current?.cancel();
     chimeRef.current = null;
-  };
+  }, []);
+
   const armChime = () => {
     cancelChime();
     chimeRef.current = prepareTimerChime(() => {
@@ -83,38 +76,89 @@ export default function HypoEmergencyModal() {
       return AudioCtor ? new AudioCtor() as unknown as ChimeAudioContext : null;
     });
   };
+
+  // Refresh the display while running, and immediately when the page becomes visible again.
+  useEffect(() => {
+    if (!running) return;
+    const refresh = () => setNow(Date.now());
+    refresh();
+    const interval = window.setInterval(refresh, 250);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [running]);
+
+  // When time is up: alert (sound / vibration where supported) and bring the dialog back.
+  useEffect(() => {
+    if (!running || !hasFinished(countdown, now)) return;
+    setCountdown((state) => ({ ...pauseCountdown(state, now), remainingMs: 0 }));
+    setFinished(true);
+    setIsHypoModalOpen(true);
+    if (vibrationEnabled && vibrationSupported) navigator.vibrate([300, 150, 300, 150, 300]);
+    const chime = chimeRef.current;
+    if (soundEnabled && chime) {
+      chime.play();
+      void chime.status.then((result) => {
+        if (result === 'error' || result === 'blocked') {
+          setSoundError('The timer finished, but this browser could not play the optional chime.');
+        }
+      });
+    }
+  }, [running, countdown, now, soundEnabled, vibrationEnabled, vibrationSupported, setIsHypoModalOpen]);
+
+  const secondsLeft = remainingSeconds(countdown, now);
+  const formattedTime = formatClock(secondsLeft);
+  const started = running || countdown.remainingMs !== countdown.durationMs;
+
   const startTimer = () => {
     if (soundEnabled) armChime();
-    if (secondsRemaining === 0) setSecondsRemaining(15 * 60);
-    setIsTimerRunning(true);
+    setFinished(false);
+    setSoundError(null);
+    const at = Date.now();
+    setNow(at);
+    setCountdown((state) => startCountdown(state, at));
+  };
+  const pauseTimer = () => {
+    cancelChime();
+    setCountdown((state) => pauseCountdown(state, Date.now()));
   };
   const resetTimer = () => {
     cancelChime();
-    setIsTimerRunning(false);
-    setSecondsRemaining(15 * 60);
+    setCountdown((state) => resetCountdown(state));
+    setFinished(false);
     setCarbTaken(null);
+    setSoundError(null);
+  };
+  // Closing for good stops everything. Minimising keeps the timer running in a small pill.
+  const closeAndReset = () => {
+    resetTimer();
+    setIsHypoModalOpen(false);
+  };
+  const minimise = () => {
+    if (running) setIsHypoModalOpen(false);
+    else closeAndReset();
   };
 
-  const fastCarbOptions = [
-    {
-      name: 'Fruit Juice',
-      amount: '1 small pack (Frooti / Réal)',
-      icon: '🧃',
-      tag: 'Fast absorb',
-    },
-    {
-      name: 'Glucon-D / Tabs',
-      amount: '1 heaped tbsp (or 4 tabs)',
-      icon: '⚡',
-      tag: 'Direct glucose',
-    },
-    {
-      name: 'Sugar / Honey',
-      amount: '3 teaspoons in water',
-      icon: '🥄',
-      tag: 'Household quick',
-    },
-  ];
+  const modalRef = useModalFocus(isHypoModalOpen, minimise);
+
+  if (!isHypoModalOpen) {
+    return running ? (
+      <button
+        type="button"
+        className="hypo-pill bg-rose-600 text-white hover:bg-rose-700"
+        onClick={() => setIsHypoModalOpen(true)}
+        aria-label={`Hypo SOS timer running. About ${Math.ceil(secondsLeft / 60)} minutes left. Open`}
+      >
+        <Clock size={16} className="inline mr-2 -mt-0.5" aria-hidden="true" />
+        Recheck in {formattedTime}
+        <style jsx>{`
+          .hypo-pill { position: fixed; left: 12px; bottom: 12px; z-index: 60; min-height: 52px; padding: 8px 16px; border-radius: 9999px; font-size: 15px; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); }
+        `}</style>
+      </button>
+    ) : null;
+  }
 
   return (
     <div ref={modalRef} tabIndex={-1} className="hypo-overlay fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm">
@@ -136,34 +180,65 @@ export default function HypoEmergencyModal() {
           <button
             type="button"
             className="hypo-close"
-            onClick={() => setIsHypoModalOpen(false)}
-            aria-label="Close emergency modal"
+            onClick={minimise}
+            aria-label={running ? 'Minimise Hypo SOS and keep the timer running' : 'Close Hypo SOS'}
           >
-            <X size={20} />
+            {running ? <Minimize2 size={20} /> : <X size={20} />}
           </button>
         </header>
 
         <div className="hypo-content">
-          {/* Step 1: Rapid 15g fast carbs */}
+          {HYPO_SOS_REVIEW.status === 'pending' && (
+            <p className="hypo-review bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="note">
+              {HYPO_SOS_REVIEW_NOTICE}
+            </p>
+          )}
+
+          {finished && (
+            <p role="alert" className="hypo-severe border-amber-400 bg-amber-50 text-amber-950 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-100">
+              <strong>{HYPO_TIMER_MINUTES} minutes have passed. Recheck your glucose now.</strong>
+            </p>
+          )}
+
+          {/* Severe emergency comes first so it is never missed. */}
+          <aside
+            className="hypo-severe border-rose-300 bg-rose-50 text-rose-950 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-100"
+            aria-labelledby="hypo-severe-title"
+          >
+            <h3 id="hypo-severe-title" className="flex items-center gap-2">
+              <ShieldAlert size={18} aria-hidden="true" /> Severe emergency: do not give food or drink
+            </h3>
+            <ul>
+              {SEVERE_SIGNS.map((sign) => <li key={sign}>{sign}</li>)}
+            </ul>
+            <ul>
+              {SEVERE_ACTIONS.map((action) => <li key={action}>{action}</li>)}
+            </ul>
+            <a href={`tel:${EMERGENCY_NUMBER}`} className="hypo-call bg-rose-700 text-white hover:bg-rose-800">
+              <Phone size={20} aria-hidden="true" /> Call {EMERGENCY_NUMBER} (emergency)
+            </a>
+          </aside>
+
+          {/* Awake and able to swallow safely */}
           <section className="hypo-choices" aria-labelledby="hypo-carbs-title">
             <div className="hypo-step-heading">
               <span className="hypo-step bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
                 01
               </span>
-              <h3 id="hypo-carbs-title">Take 15g fast-acting carbs</h3>
+              <h3 id="hypo-carbs-title">Awake and able to swallow safely? Take fast-acting carbohydrate</h3>
             </div>
 
             <div className="hypo-options">
-              {fastCarbOptions.map((option) => {
+              {FAST_CARB_OPTIONS.map((option) => {
                 const selected = carbTaken === option.name;
                 return (
                   <button
-                    key={option.name}
+                    key={option.id}
                     type="button"
                     aria-pressed={selected}
                     onClick={() => {
                       setCarbTaken(option.name);
-                      if (!isTimerRunning && secondsRemaining === 15 * 60) startTimer();
+                      if (!started) startTimer();
                     }}
                     className={`hypo-option ${
                       selected
@@ -186,20 +261,16 @@ export default function HypoEmergencyModal() {
                         </span>
                       )}
                     </div>
-
                     <div className="hypo-option-copy">
                       <strong>{option.name}</strong>
-                      <span className="hypo-option-amount text-slate-600 dark:text-slate-300">
-                        {option.amount}
-                      </span>
                     </div>
                   </button>
                 );
               })}
             </div>
+            <p className="hypo-option-amount mt-2 text-slate-600 dark:text-slate-300">{FAST_CARB_AMOUNT_NOTE}</p>
           </section>
 
-          {/* Step 2: 15-Minute Countdown Timer */}
           <section
             className="hypo-timer-panel border-slate-200 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-900/50"
             aria-labelledby="hypo-timer-title"
@@ -209,38 +280,36 @@ export default function HypoEmergencyModal() {
                 <span className="hypo-step bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
                   02
                 </span>
-                <Clock size={16} className="text-rose-600 dark:text-rose-300" />
-                <h3 id="hypo-timer-title">Wait 15 minutes & recheck</h3>
-
-                {/* Hidden timer notice: revealed on hovering / focusing near timer */}
-                <div className="hypo-tooltip-container">
-                  <button
-                    type="button"
-                    className="hypo-info-trigger"
-                    aria-describedby="hypo-timer-tooltip"
-                    aria-label="Timer notice"
-                  >
-                    <Info size={14} />
-                  </button>
-                  <div id="hypo-timer-tooltip" role="tooltip" className="hypo-tooltip">
-                    Timer works only while this dialog stays open.
-                  </div>
-                </div>
+                <Clock size={16} className="text-rose-600 dark:text-rose-300" aria-hidden="true" />
+                <h3 id="hypo-timer-title">Wait {HYPO_TIMER_MINUTES} minutes, then recheck</h3>
               </div>
 
-              <button
-                type="button"
-                className="hypo-sound text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-                onClick={() => {
-                  if (soundEnabled) cancelChime();
-                  else if (isTimerRunning) armChime();
-                  setSoundEnabled(!soundEnabled);
-                }}
-                aria-pressed={soundEnabled}
-                aria-label={soundEnabled ? 'Mute timer chime' : 'Enable timer chime'}
-              >
-                {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
-              </button>
+              <div className="hypo-toggles">
+                <button
+                  type="button"
+                  className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  onClick={() => {
+                    if (soundEnabled) cancelChime();
+                    else if (running) armChime();
+                    setSoundEnabled(!soundEnabled);
+                  }}
+                  aria-pressed={soundEnabled}
+                  aria-label={soundEnabled ? 'Mute timer chime' : 'Enable timer chime'}
+                >
+                  {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+                </button>
+                {vibrationSupported && (
+                  <button
+                    type="button"
+                    className={vibrationEnabled ? 'text-slate-900 dark:text-white' : 'text-slate-400'}
+                    onClick={() => setVibrationEnabled(!vibrationEnabled)}
+                    aria-pressed={vibrationEnabled}
+                    aria-label={vibrationEnabled ? 'Turn timer vibration off' : 'Turn timer vibration on'}
+                  >
+                    <Vibrate size={18} />
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="hypo-timer-main">
@@ -250,23 +319,16 @@ export default function HypoEmergencyModal() {
               <div className="hypo-timer-actions">
                 <button
                   type="button"
-                  onClick={
-                    isTimerRunning
-                      ? () => {
-                          cancelChime();
-                          setIsTimerRunning(false);
-                        }
-                      : startTimer
-                  }
+                  onClick={running ? pauseTimer : startTimer}
                   className="hypo-timer-primary bg-rose-600 text-white hover:bg-rose-700 shadow-sm"
                 >
-                  {isTimerRunning
+                  {running
                     ? 'Pause timer'
-                    : secondsRemaining === 0
+                    : secondsLeft === 0
                     ? 'Restart timer'
-                    : secondsRemaining < 15 * 60
+                    : started
                     ? 'Resume timer'
-                    : 'Start 15m timer'}
+                    : `Start ${HYPO_TIMER_MINUTES} min timer`}
                 </button>
                 <button
                   type="button"
@@ -279,35 +341,34 @@ export default function HypoEmergencyModal() {
             </div>
 
             <p className="hypo-recheck text-slate-600 dark:text-slate-300">
-              Wait 15 min. If glucose is still below 70 mg/dL (3.9 mmol/L), repeat with 15g carbs.
+              If glucose is still below {HYPO_LOW_MGDL} mg/dL ({HYPO_LOW_MMOL} mmol/L), or you still feel unwell, follow your care plan. That may mean repeating treatment or getting help.
             </p>
+            <p className="hypo-limits text-slate-600 dark:text-slate-300">{TIMER_LIMITS_NOTE}</p>
             {soundError && (
               <p role="status" className="hypo-sound-error text-amber-700 dark:text-amber-300">
                 {soundError}
               </p>
             )}
           </section>
-
-          {/* Severe emergency / Glucagon notice */}
-          <aside
-            className="hypo-safety border-rose-200 bg-rose-50/70 text-rose-950 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
-            aria-label="Severe low blood sugar safety"
-          >
-            <ShieldAlert size={18} className="hypo-safety-icon text-rose-600 dark:text-rose-400" />
-            <div>
-              <strong>Severe Emergency?</strong> If unconscious or unable to swallow, do NOT give oral food or drinks. Call 112 / emergency services or administer prescribed glucagon.
-            </div>
-          </aside>
         </div>
 
-        {/* Footer with "I feel better / Close" */}
         <footer className="hypo-footer border-slate-200 dark:border-slate-700">
+          {running && (
+            <button
+              type="button"
+              onClick={minimise}
+              className="hypo-done border border-slate-300 text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <Minimize2 size={16} className="inline mr-1.5 -mt-0.5" aria-hidden="true" />
+              Minimise, keep timer
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setIsHypoModalOpen(false)}
+            onClick={closeAndReset}
             className="hypo-done bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 shadow-sm"
           >
-            <Check size={16} className="inline mr-1.5 -mt-0.5" />
+            <Check size={16} className="inline mr-1.5 -mt-0.5" aria-hidden="true" />
             I feel better / Close
           </button>
         </footer>
@@ -689,6 +750,92 @@ export default function HypoEmergencyModal() {
           }
           .hypo-done {
             width: 100%;
+          }
+        }
+
+        .hypo-severe {
+          border-width: 2px;
+          border-radius: 14px;
+          padding: 14px 16px;
+        }
+        .hypo-severe ul {
+          margin: 6px 0 0;
+          padding-left: 18px;
+          font-size: 14px;
+          line-height: 1.5;
+        }
+        .hypo-call {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 56px;
+          margin-top: 12px;
+          border-radius: 12px;
+          font-size: 18px;
+          font-weight: 700;
+          text-decoration: none;
+        }
+        .hypo-review {
+          padding: 8px 12px;
+          border-radius: 10px;
+          font-size: 12px;
+          line-height: 1.45;
+        }
+        .hypo-limits {
+          font-size: 12px;
+          line-height: 1.5;
+          margin-top: 10px;
+        }
+        .hypo-toggles {
+          display: flex;
+          gap: 6px;
+        }
+        .hypo-toggles :global(button) {
+          min-width: 44px;
+          min-height: 44px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 10px;
+        }
+        .hypo-option {
+          min-height: 64px;
+        }
+        .hypo-option strong {
+          font-size: 15px;
+        }
+        .hypo-timer-primary,
+        .hypo-reset,
+        .hypo-done {
+          min-height: 52px;
+          font-size: 15px;
+        }
+        .hypo-time {
+          font-size: 56px;
+        }
+        .hypo-pill {
+          position: fixed;
+          left: 12px;
+          bottom: 12px;
+          z-index: 60;
+          min-height: 52px;
+          padding: 8px 16px;
+          border-radius: 9999px;
+          font-size: 15px;
+          font-weight: 700;
+          box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+        }
+        @media (max-width: 639px) {
+          .hypo-options {
+            grid-template-columns: 1fr;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hypo-overlay *,
+          .hypo-pill {
+            transition: none !important;
+            animation: none !important;
           }
         }
 
