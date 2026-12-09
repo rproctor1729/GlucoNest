@@ -80,16 +80,54 @@ function normalizeTrend(value: unknown): GlucoseTrend | undefined {
   return TREND_MAP[normalized];
 }
 
-export function parseNightscoutEntries(payload: unknown): NormalizedGlucoseReading[] {
+/** Readings dated more than this far ahead of the device clock are treated as invalid. */
+export const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+
+/** What was set aside while normalising a Nightscout response. Counts only; never raw payloads. */
+export interface NightscoutDiagnostics {
+  received: number;
+  accepted: number;
+  malformed: number;
+  missingTimestamp: number;
+  invalidValue: number;
+  futureDated: number;
+  duplicates: number;
+  /** True when the server did not return readings in a consistent time order. */
+  reordered: boolean;
+}
+
+export interface NightscoutParseResult {
+  readings: NormalizedGlucoseReading[];
+  diagnostics: NightscoutDiagnostics;
+}
+
+export function parseNightscoutEntriesDetailed(
+  payload: unknown,
+  now: number = Date.now()
+): NightscoutParseResult {
   if (!Array.isArray(payload)) {
     throw new NightscoutError('malformed-response', 'Nightscout returned an unexpected response. Check the instance URL and API access.');
   }
 
+  const diagnostics: NightscoutDiagnostics = {
+    received: payload.length,
+    accepted: 0,
+    malformed: 0,
+    missingTimestamp: 0,
+    invalidValue: 0,
+    futureDated: 0,
+    duplicates: 0,
+    reordered: false,
+  };
+
   const readings = new Map<string, NormalizedGlucoseReading>();
+  const arrivalOrder: number[] = [];
   for (const item of payload) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object') { diagnostics.malformed += 1; continue; }
     const record = item as Record<string, unknown>;
     const timestamp = parseTimestamp(record);
+    if (!timestamp) { diagnostics.missingTimestamp += 1; continue; }
+
     const rawValue = typeof record.sgv === 'number' || typeof record.sgv === 'string'
       ? Number(record.sgv)
       : NaN;
@@ -97,16 +135,16 @@ export function parseNightscoutEntries(payload: unknown): NormalizedGlucoseReadi
     const value = units.includes('mmol')
       ? Math.round(rawValue * 18.0182)
       : Math.round(rawValue);
+    if (!Number.isFinite(value) || value < 20 || value > 600) { diagnostics.invalidValue += 1; continue; }
 
-    if (!timestamp || !Number.isFinite(value) || value < 20 || value > 600) continue;
+    if (Date.parse(timestamp) > now + FUTURE_TOLERANCE_MS) { diagnostics.futureDated += 1; continue; }
+    if (readings.has(timestamp)) { diagnostics.duplicates += 1; continue; }
 
     const id = typeof record._id === 'string' && record._id
       ? record._id
       : `${timestamp}-${value}`;
-    if (readings.has(timestamp)) continue;
-
     const trend = normalizeTrend(record.direction ?? record.trend);
-    const reading: NormalizedGlucoseReading = {
+    readings.set(timestamp, {
       id,
       timestamp,
       timeLabel: new Date(timestamp).toLocaleString(),
@@ -119,19 +157,31 @@ export function parseNightscoutEntries(payload: unknown): NormalizedGlucoseReadi
           ? { originalSource: record.type }
           : {}),
       ...(trend ? { trend } : {}),
-    };
-    readings.set(timestamp, reading);
+    });
+    arrivalOrder.push(Date.parse(timestamp));
   }
 
-  return [...readings.values()].sort(
-    (first, second) => Date.parse(first.timestamp) - Date.parse(second.timestamp)
-  );
+  const ascending = arrivalOrder.every((time, i) => i === 0 || time >= arrivalOrder[i - 1]);
+  const descending = arrivalOrder.every((time, i) => i === 0 || time <= arrivalOrder[i - 1]);
+  diagnostics.reordered = !ascending && !descending;
+  diagnostics.accepted = readings.size;
+
+  return {
+    readings: [...readings.values()].sort(
+      (first, second) => Date.parse(first.timestamp) - Date.parse(second.timestamp)
+    ),
+    diagnostics,
+  };
 }
 
-export async function fetchNightscoutReadings(
+export function parseNightscoutEntries(payload: unknown, now: number = Date.now()): NormalizedGlucoseReading[] {
+  return parseNightscoutEntriesDetailed(payload, now).readings;
+}
+
+export async function fetchNightscoutReadingsDetailed(
   config: NightscoutConfig,
   signal?: AbortSignal
-): Promise<NormalizedGlucoseReading[]> {
+): Promise<NightscoutParseResult> {
   if (signal?.aborted) throw new NightscoutError('cancelled', 'The Nightscout request was cancelled.');
   const limit = Number(config.historyLimit);
   if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
@@ -175,7 +225,7 @@ export async function fetchNightscoutReadings(
     if (response.status === 401 || response.status === 403) {
       throw new NightscoutError(
         'unauthorized',
-        'Nightscout denied read access. Check that the optional token is a valid read-only access token, or leave it blank for a publicly readable instance.'
+        'Nightscout denied read access. The token may be expired, revoked, mistyped or missing read permission. Create a new read-only token, or leave it blank for a publicly readable instance.'
       );
     }
     if (!response.ok) {
@@ -194,21 +244,28 @@ export async function fetchNightscoutReadings(
       throw new NightscoutError('malformed-response', 'Nightscout returned data that was not valid JSON.');
     }
 
-    return parseNightscoutEntries(payload);
+    return parseNightscoutEntriesDetailed(payload);
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', abortFromCaller);
   }
 }
 
-export async function fetchNightscoutReadingsWithRetry(
+export async function fetchNightscoutReadings(
   config: NightscoutConfig,
   signal?: AbortSignal
 ): Promise<NormalizedGlucoseReading[]> {
+  return (await fetchNightscoutReadingsDetailed(config, signal)).readings;
+}
+
+export async function fetchNightscoutReadingsDetailedWithRetry(
+  config: NightscoutConfig,
+  signal?: AbortSignal
+): Promise<NightscoutParseResult> {
   const maxRetries = 2;
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await fetchNightscoutReadings(config, signal);
+      return await fetchNightscoutReadingsDetailed(config, signal);
     } catch (error) {
       const retryable = error instanceof NightscoutError &&
         ['timeout', 'cors-or-network', 'server-error'].includes(error.code);
@@ -229,4 +286,11 @@ export async function fetchNightscoutReadingsWithRetry(
       });
     }
   }
+}
+
+export async function fetchNightscoutReadingsWithRetry(
+  config: NightscoutConfig,
+  signal?: AbortSignal
+): Promise<NormalizedGlucoseReading[]> {
+  return (await fetchNightscoutReadingsDetailedWithRetry(config, signal)).readings;
 }

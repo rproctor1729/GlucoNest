@@ -36,8 +36,9 @@ import { mockGlucoseReadings } from '../data/mockGlucose';
 import { initialMockMeals } from '../data/mockMeals';
 import { initialMockInsulin } from '../data/mockInsulin';
 import {
-  fetchNightscoutReadingsWithRetry,
+  fetchNightscoutReadingsDetailedWithRetry,
   NightscoutConfig,
+  NightscoutDiagnostics,
   NightscoutError,
 } from '../lib/integrations/nightscout';
 
@@ -100,6 +101,8 @@ interface AppContextType {
   nightscoutUrl: string;
   lastSuccessfulFetch: string | null;
   connectionError: string | null;
+  /** Counts of entries set aside by the most recent successful Nightscout fetch. */
+  nightscoutDiagnostics: NightscoutDiagnostics | null;
   connectNightscout: (config: NightscoutConfig) => Promise<void>;
   refreshNightscout: () => Promise<void>;
   disconnectNightscout: () => void;
@@ -265,6 +268,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
   const [connectionStatus, setConnectionStatus] = useState<DataConnectionStatus>('disconnected');
   const [lastSuccessfulFetch, setLastSuccessfulFetch] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [nightscoutDiagnostics, setNightscoutDiagnostics] = useState<NightscoutDiagnostics | null>(null);
   const fetchSequence = useRef(0);
   const fetchInProgress = useRef(false);
   const nightscoutAbort = useRef<AbortController | null>(null);
@@ -562,9 +566,10 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setConnectionError(null);
 
     try {
-      const fetchedReadings = await fetchNightscoutReadingsWithRetry(config, controller.signal);
+      const { readings: fetchedReadings, diagnostics } = await fetchNightscoutReadingsDetailedWithRetry(config, controller.signal);
       if (requestId !== fetchSequence.current) return;
       setNightscoutReadings(fetchedReadings);
+      setNightscoutDiagnostics(diagnostics);
       setDataSource('nightscout');
       setConnectionError(null);
       setConnectionStatus('connected');
@@ -612,6 +617,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setConnectionStatus('disconnected');
     setLastSuccessfulFetch(null);
     setConnectionError(null);
+    setNightscoutDiagnostics(null);
   }, [latestManualReadings]);
 
   const isNightscoutConnected = dataSource === 'nightscout';
@@ -865,6 +871,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setConnectionStatus('disconnected');
     setConnectionError(null);
     setLastSuccessfulFetch(null);
+    setNightscoutDiagnostics(null);
     setManualReadings([]);
     setMeals(initialMockMeals);
     setInsulinLogs(initialMockInsulin);
@@ -912,6 +919,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         nightscoutUrl,
         lastSuccessfulFetch,
         connectionError,
+        nightscoutDiagnostics,
         connectNightscout,
         refreshNightscout,
         disconnectNightscout,

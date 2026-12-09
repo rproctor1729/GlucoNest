@@ -32,7 +32,7 @@ This checklist reduces risk. It is not legal advice and cannot guarantee that no
 
 ## 4. Product names and endorsements
 
-- [ ] **Decide** Brand names in the app: Glucon-D, Glucovita, Frooti, Real juice (hypo guide and one-tap log), Lantus, Tresiba, Novorapid, Humalog (insulin logging and mock data), Dexcom (a source citation). Using brand names for information is usually allowed, but it can look like endorsement. Safer option: generic terms (for example "glucose tablets", "fruit juice", "rapid-acting insulin"), with a note that examples are not endorsements. Recommended: switch hypo and one-tap log examples to generic wording.
+- [ ] **Decide** Brand names in the app: Glucon-D, Glucovita, Frooti, Real juice (hypo guide and one-tap log), Lantus, Tresiba, Novorapid, Humalog (insulin logging and mock data), Dexcom (a source citation). Using brand names for information is usually allowed, but it can look like endorsement. Safer option: generic terms (for example "glucose tablets", "fruit juice", "rapid-acting insulin"), with a note that examples are not endorsements. Recommended: switch hypo and one-tap log examples to generic wording. **Progress:** the Hypo SOS modal now uses generic wording with no fixed quantities (its content is in `src/data/hypoSos.ts` and is marked pending clinician review). The hypo guide and one-tap log still use brand names.
 - [ ] Trademark check for the name "GlucoNest" in India and your target markets before any public promotion.
 
 ## 5. Content accuracy and sources

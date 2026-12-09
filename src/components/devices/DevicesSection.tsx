@@ -1,11 +1,10 @@
 'use client';
 
-import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
+import React, { ChangeEvent, useRef, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import {
   AlertCircle,
   CheckCircle2,
-  Clock3,
   Database,
   RefreshCw,
   ShieldCheck,
@@ -14,25 +13,18 @@ import {
 } from 'lucide-react';
 import { parseGlucoseCsv, CsvGlucoseImport } from '@/lib/csvImport';
 import styles from './DevicesSection.module.css';
+import NightscoutStatusPanel from './NightscoutStatusPanel';
 import ReminderSettings from './ReminderSettings';
 import TargetRangeSettings from './TargetRangeSettings';
 import InsightsSection from '@/components/insights/InsightsSection';
 import DoctorReportSection from '@/components/report/DoctorReportSection';
 
-function formatTimestamp(timestamp: string | null) {
-  if (!timestamp) return 'Not available';
-  return new Date(timestamp).toLocaleString();
-}
-
 export default function DevicesSection() {
   const {
-    readings,
-    currentReading,
     dataSource,
     connectionStatus,
     isNightscoutConnected,
     nightscoutUrl,
-    lastSuccessfulFetch,
     connectionError,
     connectNightscout,
     refreshNightscout,
@@ -46,22 +38,10 @@ export default function DevicesSection() {
   const [csvLoading, setCsvLoading] = useState(false);
   const [token, setToken] = useState('');
   const [historyLimit, setHistoryLimit] = useState('288');
-  const [now, setNow] = useState(Date.now());
   const [pendingCsv, setPendingCsv] = useState<CsvGlucoseImport | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
   const [csvStatus, setCsvStatus] = useState<string | null>(null);
   const loading = connectionStatus === 'fetching';
-  const latestReadingAt = currentReading?.timestamp ?? null;
-  const isStale = Boolean(
-    latestReadingAt &&
-      Number.isFinite(Date.parse(latestReadingAt)) &&
-      now - Date.parse(latestReadingAt) > 10 * 60 * 1000
-  );
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -213,38 +193,7 @@ export default function DevicesSection() {
 
         {isNightscoutConnected ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-100 dark:border-slate-800">
-                <div className="text-slate-400 mb-1">Nightscout instance</div>
-                <div className="text-slate-700 dark:text-slate-200 break-all">{nightscoutUrl}</div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-100 dark:border-slate-800">
-                <div className="text-slate-400 mb-1">Last successful fetch</div>
-                <div className="text-slate-700 dark:text-slate-200">{formatTimestamp(lastSuccessfulFetch)}</div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-100 dark:border-slate-800">
-                <div className="text-slate-400 mb-1">Last glucose reading</div>
-                <div className="text-slate-700 dark:text-slate-200">{formatTimestamp(latestReadingAt)}</div>
-              </div>
-            </div>
-
-            {isStale && (
-              <p className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-200">
-                <Clock3 className="w-4 h-4 shrink-0" />
-                This reading is over 10 minutes old. Check your meter or CGM for your current glucose.
-              </p>
-            )}
-            {connectionError && (
-              <p role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-200">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {connectionError}
-              </p>
-            )}
-            {readings.length === 0 && (
-              <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                Connected, but Nightscout returned no valid glucose readings. Demo readings are not mixed into this view.
-              </p>
-            )}
+            <NightscoutStatusPanel />
 
             <div className="flex flex-wrap gap-2">
               <button
@@ -350,6 +299,9 @@ export default function DevicesSection() {
           </p>
           <p>
             The URL and optional token stay in this browser&apos;s memory and are cleared on disconnect or reload. They are sent only to the Nightscout URL you enter. Browser-based credentials are accessible within your browser environment; GlucoNest does not store them or fetched CGM readings permanently. Manual glucose readings remain in this browser until you clear its site data.
+          </p>
+          <p>
+            <strong>Read-only access:</strong> use a token that can only read glucose entries. A token that can write or administer your Nightscout site is not needed and should not be entered here. If a token expires or is revoked, GlucoNest will report that access was denied; create a new read-only token and reconnect.
           </p>
           <p>
             Direct browser requests require your Nightscout server to allow this site through CORS. This is a read-only history viewer, not a safety-critical real-time CGM alarm.
