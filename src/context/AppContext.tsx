@@ -8,6 +8,7 @@ import {
   MealLogEntry,
   InsulinLogEntry,
   ActivityLogEntry,
+  NoteLogEntry,
   CommunityFeedback,
   MealItemSelection,
   PatternInsight,
@@ -19,6 +20,8 @@ import {
   isCommunityFeedback,
   isInsulinLogEntry,
   isManualGlucoseReading,
+  isNoteLogEntry,
+  MAX_NOTE_LENGTH,
   isMealLogEntry,
   LOCAL_DATA_KEYS,
   LocalDataBackup,
@@ -58,7 +61,9 @@ function makeDemoActivity(): ActivityLogEntry {
 export type GlucoseDataSource = 'demo' | 'manual' | 'nightscout';
 export type DataConnectionStatus = 'disconnected' | 'fetching' | 'connected' | 'error';
 
-export type QuickLogRequest = 'meal' | 'insulin' | 'glucose' | 'activity';
+export type QuickLogRequestKind = 'meal' | 'insulin' | 'glucose' | 'activity';
+/** `editId` asks Quick Log to open an existing meal or insulin entry for editing. */
+export interface QuickLogRequest { kind: QuickLogRequestKind; editId?: string }
 
 interface AppContextType {
   teamMembers: readonly TeamMember[];
@@ -94,6 +99,12 @@ interface AppContextType {
   readings: GlucoseReading[];
   manualReadings: GlucoseReading[];
   deleteManualReading: (id: string) => boolean;
+  /** Personal notes and sensor-change records shown in the My Diabetes Timeline. */
+  notes: NoteLogEntry[];
+  addNote: (note: Omit<NoteLogEntry, 'id' | 'isDemo'>) => boolean;
+  updateNote: (id: string, fields: Partial<Pick<NoteLogEntry, 'timestamp' | 'category' | 'content'>>) => boolean;
+  deleteNote: (id: string) => boolean;
+  importNotes: (notes: NoteLogEntry[]) => boolean;
   importManualReadings: (readings: GlucoseReading[]) => { imported: number; skipped: number } | null;
   currentReading: GlucoseReading | null;
   addReading: (reading: GlucoseReading) => boolean;
@@ -155,7 +166,7 @@ interface AppContextType {
   setIsOneTapModalOpen: (open: boolean) => void;
   /** Asks Quick Log to open a new-entry form of this type (used by My Day shortcuts). Not persisted. */
   quickLogRequest: QuickLogRequest | null;
-  requestQuickLog: (kind: QuickLogRequest) => void;
+  requestQuickLog: (kind: QuickLogRequestKind, editId?: string) => void;
   clearQuickLogRequest: () => void;
 
 
@@ -298,6 +309,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
 
   // Community Feedback
   const [feedbackList, setFeedbackList, latestFeedbackList] = useCollection<CommunityFeedback>([]);
+  const [notes, setNotes, latestNotes] = useCollection<NoteLogEntry>([]);
   const [localDataError, setLocalDataError] = useState<string | null>(null);
   const blockedLocalDataKeys = useRef(new Set<string>());
 
@@ -305,7 +317,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
   const [isHypoModalOpen, setIsHypoModalOpen] = useState(false);
   const [isOneTapModalOpen, setIsOneTapModalOpen] = useState(false);
   const [quickLogRequest, setQuickLogRequest] = useState<QuickLogRequest | null>(null);
-  const requestQuickLog = useCallback((kind: QuickLogRequest) => setQuickLogRequest(kind), []);
+  const requestQuickLog = useCallback((kind: QuickLogRequestKind, editId?: string) => setQuickLogRequest({ kind, editId }), []);
   const clearQuickLogRequest = useCallback(() => setQuickLogRequest(null), []);
 
   const persistLocalValue = useCallback((key: string, value: unknown): boolean => {
@@ -418,6 +430,9 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         }
       );
       loadCollection(LOCAL_DATA_KEYS.feedback, 'feedback', isCommunityFeedback, setFeedbackList);
+      loadCollection(LOCAL_DATA_KEYS.notes, 'note', isNoteLogEntry, (items) =>
+        setNotes([...items].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)))
+      );
 
       const hasCompletedOnboarding = window.localStorage.getItem('gluconest_onboarding_complete') === 'true';
       const hasExistingPreferences = storedTheme !== null || storedUnit !== null ||
@@ -718,6 +733,51 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     return true;
   };
 
+  // Personal notes (including sensor changes). Stored only on this device.
+  const sortNotes = (list: NoteLogEntry[]) =>
+    [...list].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+
+  const addNote = (note: Omit<NoteLogEntry, 'id' | 'isDemo'>): boolean => {
+    const content = note.content.trim();
+    if (!content || content.length > MAX_NOTE_LENGTH || !Number.isFinite(Date.parse(note.timestamp))) return false;
+    const updated = sortNotes([...latestNotes.current, { ...note, content, id: recordId('note'), isDemo: false }]);
+    if (!persistLocalValue(LOCAL_DATA_KEYS.notes, updated)) return false;
+    setNotes(updated);
+    return true;
+  };
+
+  const updateNote = (
+    id: string,
+    fields: Partial<Pick<NoteLogEntry, 'timestamp' | 'category' | 'content'>>
+  ): boolean => {
+    const content = fields.content === undefined ? undefined : fields.content.trim();
+    if (content !== undefined && (!content || content.length > MAX_NOTE_LENGTH)) return false;
+    if (fields.timestamp !== undefined && !Number.isFinite(Date.parse(fields.timestamp))) return false;
+    const updated = sortNotes(latestNotes.current.map((n) =>
+      n.id === id ? { ...n, ...fields, ...(content !== undefined ? { content } : {}) } : n
+    ));
+    if (!persistLocalValue(LOCAL_DATA_KEYS.notes, updated)) return false;
+    setNotes(updated);
+    return true;
+  };
+
+  const deleteNote = (id: string): boolean => {
+    const updated = latestNotes.current.filter((n) => n.id !== id);
+    if (!persistLocalValue(LOCAL_DATA_KEYS.notes, updated)) return false;
+    setNotes(updated);
+    return true;
+  };
+
+  // Merge notes from a backup. Existing notes with the same id are replaced.
+  const importNotes = (incoming: NoteLogEntry[]): boolean => {
+    const byId = new Map(latestNotes.current.map((n) => [n.id, n]));
+    for (const note of incoming) byId.set(note.id, { ...note, isDemo: false });
+    const updated = sortNotes([...byId.values()]);
+    if (!persistLocalValue(LOCAL_DATA_KEYS.notes, updated)) return false;
+    setNotes(updated);
+    return true;
+  };
+
   // Meal Plate management
   const addToMealPlate = (item: MealItemSelection) => {
     setMealPlate((prev) => {
@@ -886,6 +946,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setInsulinLogs(initialMockInsulin);
     setActivityLogs([makeDemoActivity()]);
     setFeedbackList([]);
+    setNotes([]);
     setTargetRange({ low: 70, high: 180 });
     setDataSource('demo');
     blockedLocalDataKeys.current.clear();
@@ -920,6 +981,11 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         manualReadings,
         importManualReadings,
         deleteManualReading,
+        notes,
+        addNote,
+        updateNote,
+        deleteNote,
+        importNotes,
         currentReading,
         addReading,
         dataSource,

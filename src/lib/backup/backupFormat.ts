@@ -1,5 +1,8 @@
+import type { NoteLogEntry } from '../../types';
 import {
   createLocalDataBackup,
+  isArrayOf,
+  isNoteLogEntry,
   parseLocalDataBackup,
   type LocalDataBackup,
 } from '../localData';
@@ -18,14 +21,18 @@ export interface BackupV2 {
   schemaVersion: 2;
   exportedAt: string;
   /** Informational only; the importer always recounts from the data itself. */
-  recordCounts: Record<keyof BackupData, number>;
+  recordCounts: Record<keyof BackupData | 'notes', number>;
   data: BackupData;
+  /** Timeline notes and sensor changes. Absent in backups made before notes existed. */
+  notes: NoteLogEntry[];
 }
 
 export interface ParsedBackup {
   /** Normalised to the shape the app already imports. */
   backup: LocalDataBackup;
   sourceVersion: 1 | 2;
+  /** Timeline notes from the file (empty for older backups). */
+  notes: NoteLogEntry[];
   /** Human-readable notes about records that were excluded or look unusual. */
   warnings: string[];
 }
@@ -41,14 +48,15 @@ function countRecords(data: BackupData): Record<keyof BackupData, number> {
 }
 
 /** Sample records and Nightscout data are never included (see createLocalDataBackup). */
-export function createBackupV2(data: BackupData): BackupV2 {
+export function createBackupV2(data: BackupData, notes: readonly NoteLogEntry[] = []): BackupV2 {
   const base = createLocalDataBackup(data);
   return {
     app: 'GlucoNest',
     schemaVersion: 2,
     exportedAt: base.exportedAt,
-    recordCounts: countRecords(base.data),
+    recordCounts: { ...countRecords(base.data), notes: notes.length },
     data: base.data,
+    notes: notes.filter((note) => !note.isDemo),
   };
 }
 
@@ -79,6 +87,14 @@ export function parseBackup(value: unknown, now: number = Date.now()): ParsedBac
   // v2 adds only metadata, so both versions share the v1 record validators.
   const parsed = parseLocalDataBackup({ ...value, schemaVersion: 1 });
   const warnings: string[] = [];
+
+  let notes: NoteLogEntry[] = [];
+  if (value.notes !== undefined) {
+    if (!isArrayOf(value.notes, isNoteLogEntry)) {
+      throw new Error('This backup contains invalid note records. No data was imported.');
+    }
+    notes = value.notes;
+  }
 
   const validReadings = parsed.data.manualReadings.filter(
     (reading) => reading.value >= MIN_GLUCOSE_MG_DL && reading.value <= MAX_GLUCOSE_MG_DL
@@ -117,6 +133,7 @@ export function parseBackup(value: unknown, now: number = Date.now()): ParsedBac
   return {
     backup: { ...parsed, data: { ...parsed.data, manualReadings: validReadings } },
     sourceVersion: version,
+    notes,
     warnings,
   };
 }

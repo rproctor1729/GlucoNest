@@ -5,6 +5,7 @@ import {
   InsulinLogEntry,
   MealLogEntry,
   MealItemSelection,
+  NoteLogEntry,
 } from '../types';
 
 export const LOCAL_DATA_KEYS = {
@@ -13,6 +14,7 @@ export const LOCAL_DATA_KEYS = {
   activity: 'gluconest_activity',
   readings: 'gluconest_manual_readings',
   feedback: 'gluconest_feedback',
+  notes: 'gluconest_notes',
 } as const;
 
 export interface LocalDataBackup {
@@ -108,6 +110,22 @@ export function isActivityLogEntry(value: unknown): value is ActivityLogEntry {
     ['light', 'moderate', 'vigorous'].includes(String(value.intensity)) &&
     isOptionalString(value.notes) &&
     (value.isDemo === undefined || typeof value.isDemo === 'boolean')
+  );
+}
+
+export const NOTE_CATEGORIES = ['sleep', 'stress', 'illness', 'travel', 'site-change', 'general'] as const;
+export const MAX_NOTE_LENGTH = 1000;
+
+export function isNoteLogEntry(value: unknown): value is NoteLogEntry {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isTimestamp(value.timestamp) &&
+    (NOTE_CATEGORIES as readonly string[]).includes(String(value.category)) &&
+    typeof value.content === 'string' &&
+    value.content.trim().length > 0 &&
+    value.content.length <= MAX_NOTE_LENGTH &&
+    (value.isDemo === undefined || value.isDemo === false)
   );
 }
 

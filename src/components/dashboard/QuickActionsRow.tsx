@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { Activity, BookOpen, Droplet, FileText, Syringe, Utensils } from 'lucide-react';
-import { useApp, type QuickLogRequest } from '@/context/AppContext';
+import { useApp, type QuickLogRequestKind } from '@/context/AppContext';
 
-const logActions: ReadonlyArray<{ kind: QuickLogRequest; label: string; icon: typeof Droplet }> = [
+const logActions: ReadonlyArray<{ kind: QuickLogRequestKind; label: string; icon: typeof Droplet }> = [
   { kind: 'glucose', label: 'Log glucose', icon: Droplet },
   { kind: 'meal', label: 'Log meal', icon: Utensils },
   { kind: 'insulin', label: 'Log insulin', icon: Syringe },

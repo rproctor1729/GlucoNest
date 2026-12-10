@@ -125,3 +125,12 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - Legal review by a lawyer and clinical review by a clinician (see `docs/LEGAL_CHECKLIST.md`).
 - Behaviour of the Nightscout integration against a real Nightscout instance (only the error handling has been checked).
 - Printing the doctor report on paper.
+
+## My Diabetes Timeline (Phase 3)
+- My Day shows a day-by-day timeline built from existing records; no second copy is stored.
+- Day navigation (previous/next/date/Today) and event-type filters (`aria-pressed`) work by keyboard.
+- Expand an event (`aria-expanded`); meals and insulin entries edit in Quick Log; notes edit inline; delete asks for confirmation.
+- "Show in timeline" on a chart event opens that day and scrolls to the event.
+- Sample records are labelled "Sample" and cannot be edited.
+- Notes appear in encrypted/plain backups and restore without duplicates; "Delete all data" removes them.
+- Check half-hour time zones (e.g. Asia/Kolkata): sensor readings group by local hour.

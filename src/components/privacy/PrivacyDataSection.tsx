@@ -11,7 +11,8 @@ import {
   MIN_PASSWORD_LENGTH,
   type EncryptedBackupFile,
 } from '@/lib/backup/backupCrypto';
-import { removeDuplicateRecords, type DuplicateSummary } from '@/lib/backup/duplicates';
+import { removeDuplicateNotes, removeDuplicateRecords, type DuplicateSummary } from '@/lib/backup/duplicates';
+import type { NoteLogEntry } from '@/types';
 
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const card = 'bg-white dark:bg-[var(--surface)] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-7 space-y-4';
@@ -36,12 +37,13 @@ interface Pending {
   parsed: ParsedBackup;
   data: ParsedBackup['backup'];
   duplicates: DuplicateSummary;
+  notes: NoteLogEntry[];
 }
 
 export default function PrivacyDataSection() {
   const {
     manualReadings, meals, insulinLogs, activityLogs, feedbackList,
-    importLocalDataBackup, deleteAllPersonalData, localDataError,
+    notes, importNotes, importLocalDataBackup, deleteAllPersonalData, localDataError,
   } = useApp();
 
   const [encrypt, setEncrypt] = useState(false);
@@ -67,13 +69,14 @@ export default function PrivacyDataSection() {
     insulin: insulinLogs.filter((i) => i.isDemo).length,
     activity: activityLogs.filter((a) => a.isDemo).length,
   };
-  const personalTotal = personal.readings + personal.meals + personal.insulin + personal.activity + feedbackList.length;
+  const noteCount = notes.filter((n) => !n.isDemo).length;
+  const personalTotal = personal.readings + personal.meals + personal.insulin + personal.activity + noteCount + feedbackList.length;
   const sampleTotal = sample.meals + sample.insulin + sample.activity;
 
   const reset = () => { setError(null); setStatus(null); };
 
   const buildBackupText = () => JSON.stringify(
-    createBackupV2({ manualReadings, meals, insulinLogs, activityLogs, feedbackList }), null, 2
+    createBackupV2({ manualReadings, meals, insulinLogs, activityLogs, feedbackList }, notes), null, 2
   );
 
   const writeBackup = async (prefix: string, protect: boolean) => {
@@ -108,7 +111,13 @@ export default function PrivacyDataSection() {
     const { data, duplicates } = removeDuplicateRecords(
       { manualReadings, meals, insulinLogs, activityLogs }, parsed.backup.data
     );
-    setPending({ parsed, data: { ...parsed.backup, data }, duplicates });
+    const noteResult = removeDuplicateNotes(notes, parsed.notes);
+    setPending({
+      parsed,
+      data: { ...parsed.backup, data },
+      duplicates: { ...duplicates, total: duplicates.total + noteResult.duplicates },
+      notes: noteResult.notes,
+    });
   };
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -150,7 +159,12 @@ export default function PrivacyDataSection() {
       // Protect against accidental loss: save what is here now before merging.
       if (safetyCopy && personalTotal > 0) await writeBackup('GlucoNest-before-restore', false);
       importLocalDataBackup(pending.data);
-      const added = Object.values(pending.data.data).reduce((n, list) => n + list.length, 0);
+      if (pending.notes.length > 0 && !importNotes(pending.notes)) {
+        setError('Your records were restored, but the notes could not be saved. Browser storage may be unavailable.');
+        setPending(null);
+        return;
+      }
+      const added = Object.values(pending.data.data).reduce((n, list) => n + list.length, 0) + pending.notes.length;
       setStatus(`Restore complete: ${added} record${added === 1 ? '' : 's'} merged, ${pending.duplicates.total} duplicate${pending.duplicates.total === 1 ? '' : 's'} skipped. Existing records not in the file were kept.`);
       setPending(null);
     } catch (e) {
@@ -168,7 +182,7 @@ export default function PrivacyDataSection() {
     }
   };
 
-  const pendingCount = pending ? Object.values(pending.data.data).reduce((n, list) => n + list.length, 0) : 0;
+  const pendingCount = pending ? Object.values(pending.data.data).reduce((n, list) => n + list.length, 0) + pending.notes.length : 0;
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -182,8 +196,8 @@ export default function PrivacyDataSection() {
             </p>
           </div>
         </div>
-        <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-          {([['Glucose readings', personal.readings], ['Meals', personal.meals], ['Insulin entries', personal.insulin], ['Activities', personal.activity], ['Feedback', feedbackList.length]] as const).map(([label, count]) => (
+        <dl className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
+          {([['Glucose readings', personal.readings], ['Meals', personal.meals], ['Insulin entries', personal.insulin], ['Activities', personal.activity], ['Notes', noteCount], ['Feedback', feedbackList.length]] as const).map(([label, count]) => (
             <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/70">
               <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
               <dd className="text-lg font-semibold text-slate-900 dark:text-white">{count}</dd>
@@ -254,7 +268,7 @@ export default function PrivacyDataSection() {
           <div className={`${notice('warn')} space-y-3`}>
             <p>
               Backup format {pending.parsed.sourceVersion}, created {new Date(pending.parsed.backup.exportedAt).toLocaleString()}. {pendingCount} new record{pendingCount === 1 ? '' : 's'} will be merged
-              ({pending.data.data.manualReadings.length} readings, {pending.data.data.meals.length} meals, {pending.data.data.insulinLogs.length} insulin, {pending.data.data.activityLogs.length} activities).
+              ({pending.data.data.manualReadings.length} readings, {pending.data.data.meals.length} meals, {pending.data.data.insulinLogs.length} insulin, {pending.data.data.activityLogs.length} activities, {pending.notes.length} notes).
               {pending.duplicates.total > 0 && ` ${pending.duplicates.total} duplicate${pending.duplicates.total === 1 ? '' : 's'} already on this device will be skipped.`}
             </p>
             {pending.parsed.warnings.length > 0 && (
@@ -283,7 +297,7 @@ export default function PrivacyDataSection() {
           <div>
             <h2 id="delete-heading" className="font-semibold text-slate-900 dark:text-white">Delete all personal data</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Permanently removes your glucose readings, meals, insulin and activity entries, feedback, target range and reminders from this browser. Theme, language and unit preferences are kept. This cannot be undone. Export a backup first if you may want these records again.
+              Permanently removes your glucose readings, meals, insulin and activity entries, notes, feedback, target range and reminders from this browser. Theme, language and unit preferences are kept. This cannot be undone. Export a backup first if you may want these records again.
             </p>
           </div>
         </div>
