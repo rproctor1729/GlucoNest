@@ -58,6 +58,8 @@ function makeDemoActivity(): ActivityLogEntry {
 export type GlucoseDataSource = 'demo' | 'manual' | 'nightscout';
 export type DataConnectionStatus = 'disconnected' | 'fetching' | 'connected' | 'error';
 
+export type QuickLogRequest = 'meal' | 'insulin' | 'glucose' | 'activity';
+
 interface AppContextType {
   teamMembers: readonly TeamMember[];
   // Navigation
@@ -151,6 +153,10 @@ interface AppContextType {
   triggerHypoEmergency: () => void;
   isOneTapModalOpen: boolean;
   setIsOneTapModalOpen: (open: boolean) => void;
+  /** Asks Quick Log to open a new-entry form of this type (used by My Day shortcuts). Not persisted. */
+  quickLogRequest: QuickLogRequest | null;
+  requestQuickLog: (kind: QuickLogRequest) => void;
+  clearQuickLogRequest: () => void;
 
 
   // Demo Reset
@@ -298,6 +304,9 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
   // Modals
   const [isHypoModalOpen, setIsHypoModalOpen] = useState(false);
   const [isOneTapModalOpen, setIsOneTapModalOpen] = useState(false);
+  const [quickLogRequest, setQuickLogRequest] = useState<QuickLogRequest | null>(null);
+  const requestQuickLog = useCallback((kind: QuickLogRequest) => setQuickLogRequest(kind), []);
+  const clearQuickLogRequest = useCallback(() => setQuickLogRequest(null), []);
 
   const persistLocalValue = useCallback((key: string, value: unknown): boolean => {
     if (blockedLocalDataKeys.current.has(key)) {
@@ -952,6 +961,9 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         triggerHypoEmergency,
         isOneTapModalOpen,
         setIsOneTapModalOpen,
+        quickLogRequest,
+        requestQuickLog,
+        clearQuickLogRequest,
         resetDemoData,
         localDataError,
         dismissLocalDataError,
