@@ -16,6 +16,8 @@ import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tool
 import DashboardGreeting from './DashboardGreeting';
 import PeriodStatsPanel from './PeriodStatsPanel';
 import QuickActionsRow from './QuickActionsRow';
+import TimelineSection, { type TimelineFocus } from './TimelineSection';
+import { localDateKey } from '@/lib/timeline/timeline';
 import { describeFreshness } from '@/lib/integrations/nightscoutStatus';
 import { planGlucoseLine, segmentKey } from '@/lib/metrics/chartSeries';
 import { buildChartEvents, nearestIndex, type ChartEvent } from '@/lib/metrics/chartEvents';
@@ -27,6 +29,7 @@ export default function DashboardSection() {
   const [timeRange, setTimeRange] = useState<'3h' | '6h' | '12h' | '24h'>('24h');
   const [now, setNow] = useState(() => Date.now());
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [timelineFocus, setTimelineFocus] = useState<TimelineFocus | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   // The profile is only calculated once the card is opened.
   const profileReady = useMemo(
@@ -350,6 +353,7 @@ export default function DashboardSection() {
                 <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{selectedEvent.kindLabel} · {new Date(selectedEvent.timestamp).toLocaleString()}</p>
                 <p className="mt-0.5 font-semibold text-slate-900 dark:text-white">{selectedEvent.title}</p>
                 <p className="mt-1 text-slate-700 dark:text-slate-300">{selectedEvent.detail}</p>
+                <button type="button" className="mt-2 min-h-[40px] text-xs font-semibold text-nest-700 underline dark:text-nest-300" onClick={() => setTimelineFocus({ eventId: selectedEvent.id, date: localDateKey(selectedEvent.time), nonce: Date.now() })}>Show in timeline</button>
                 <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">M meal, I insulin entry, A activity, L low treatment. Entries are what you recorded; other factors may also affect glucose.</p>
               </div>
             )}
@@ -421,6 +425,7 @@ export default function DashboardSection() {
         </details>
       )}
       <TodayCard />
+      <TimelineSection focus={timelineFocus} />
       <QuickActionsRow />
       <OneTapLogModal />
     </div>

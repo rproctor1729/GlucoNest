@@ -218,10 +218,43 @@ export default function QuickLogSection() {
     setModalType(type);
   };
 
-  // My Day shortcuts ask for a specific new-entry form. Open it once, then clear the request.
+  const startEditMeal = (m: MealLogEntry) => {
+    setEditingId(m.id);
+    const inputs = localDateTimeInputs(new Date(m.timestamp));
+    setFormDate(inputs.date); setFormTime(inputs.time);
+    setMealName(m.name);
+    setMealCarbs(m.totalCarbs.toString());
+    setMealType(m.mealType);
+    setMealNotes(m.notes || '');
+    setModalType('meal');
+  };
+
+  const startEditInsulin = (ins: InsulinLogEntry) => {
+    setEditingId(ins.id);
+    setIsRepeatingInsulin(false); setPendingInsulinConfirmation(false);
+    const inputs = localDateTimeInputs(new Date(ins.timestamp));
+    setFormDate(inputs.date); setFormTime(inputs.time);
+    setInsulinUnits(ins.units.toString());
+    setInsulinType(ins.type);
+    setInsulinBrand(ins.brandName || '');
+    setInsulinNotes(ins.notes || '');
+    setModalType('insulin');
+  };
+
+  // My Day and Timeline ask for a specific form: a new entry, or an existing meal or
+  // insulin entry to edit. Handle the request once, then clear it.
   useEffect(() => {
     if (!quickLogRequest) return;
-    openNewLog(quickLogRequest);
+    const { kind, editId } = quickLogRequest;
+    if (editId && kind === 'meal') {
+      const meal = meals.find((m) => m.id === editId && !m.isDemo);
+      if (meal) startEditMeal(meal); else openNewLog('meal');
+    } else if (editId && kind === 'insulin') {
+      const entry = insulinLogs.find((i) => i.id === editId && !i.isDemo);
+      if (entry) startEditInsulin(entry); else openNewLog('insulin');
+    } else {
+      openNewLog(kind);
+    }
     clearQuickLogRequest();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quickLogRequest]);
@@ -524,17 +557,7 @@ export default function QuickLogSection() {
                     {log.kind === 'meal' && !log.raw.isDemo && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const m = log.raw as MealLogEntry;
-                          setEditingId(m.id);
-                          const inputs = localDateTimeInputs(new Date(m.timestamp));
-                          setFormDate(inputs.date); setFormTime(inputs.time);
-                          setMealName(m.name);
-                          setMealCarbs(m.totalCarbs.toString());
-                          setMealType(m.mealType);
-                          setMealNotes(m.notes || '');
-                          setModalType('meal');
-                        }}
+                        onClick={() => startEditMeal(log.raw as MealLogEntry)}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                         title="Edit record"
                       >
@@ -545,18 +568,7 @@ export default function QuickLogSection() {
                     {log.kind === 'insulin' && !log.raw.isDemo && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const ins = log.raw as InsulinLogEntry;
-                          setEditingId(ins.id);
-                          setIsRepeatingInsulin(false); setPendingInsulinConfirmation(false);
-                          const inputs = localDateTimeInputs(new Date(ins.timestamp));
-                          setFormDate(inputs.date); setFormTime(inputs.time);
-                          setInsulinUnits(ins.units.toString());
-                          setInsulinType(ins.type);
-                          setInsulinBrand(ins.brandName || '');
-                          setInsulinNotes(ins.notes || '');
-                          setModalType('insulin');
-                        }}
+                        onClick={() => startEditInsulin(log.raw as InsulinLogEntry)}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                         title="Edit record"
                       >

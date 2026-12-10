@@ -45,7 +45,7 @@ test('quick actions offer exactly the six shortcuts and reuse Quick Log forms', 
   }
   assert.match(actions, /requestQuickLog\(kind\)/);
   assert.match(context, /requestQuickLog/);
-  assert.match(quickLog, /openNewLog\(quickLogRequest\)/);
+  assert.match(quickLog, /openNewLog\(kind\)/);
   assert.match(quickLog, /clearQuickLogRequest\(\)/);
 });
 

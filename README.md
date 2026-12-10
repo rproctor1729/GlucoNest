@@ -77,3 +77,6 @@ React Bits attribution and the applicable license are retained in [licenses/reac
 - The current reading is selected by timestamp rather than array position.
 - Sample meals and insulin entries are hidden when personal entries exist, without changing saved data.
 - The optional hypo-timer chime resumes its audio context when possible, closes it after playback, and stops when the modal closes.
+
+### My Diabetes Timeline
+A chronological day view inside My Day, derived from your meals, insulin entries, activity, readings and contextual notes. Notes are stored locally and included in backups. The timeline only shows what you recorded; it does not interpret it.

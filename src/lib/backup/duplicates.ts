@@ -1,3 +1,4 @@
+import type { NoteLogEntry } from '../../types';
 import type { BackupData } from './backupFormat';
 
 type Stamped = { timestamp: string };
@@ -69,4 +70,14 @@ export function removeDuplicateRecords(
       total: readings.duplicates + meals.duplicates + insulin.duplicates + activity.duplicates,
     },
   };
+}
+
+/** Notes: same id is an update; a different id with the same time, category and text is a duplicate. */
+export function removeDuplicateNotes(
+  existing: readonly NoteLogEntry[],
+  incoming: readonly NoteLogEntry[]
+): { notes: NoteLogEntry[]; duplicates: number } {
+  const signature = (n: NoteLogEntry) => `${Date.parse(n.timestamp)}:${n.category}:${n.content.trim().toLowerCase()}`;
+  const { kept, duplicates } = newOnly(existing, incoming, signature);
+  return { notes: kept, duplicates };
 }
