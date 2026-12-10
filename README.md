@@ -37,6 +37,8 @@ The `public/_headers` file provides security headers for static hosting provider
 
 Nightscout status (Devices & Data Sources) shows connection state, last successful sync, latest reading time, data freshness (current up to 10 minutes, delayed up to 30, otherwise labelled as an old reading), available history and anything set aside (duplicates, invalid values, missing or future timestamps, out-of-order responses). Readings dated more than 5 minutes ahead of the device clock are ignored. Sample readings never replace missing personal readings.
 
+My Day shows a time-based greeting, the latest available reading with its source and freshness, selectable statistics (Today, 7, 14, 30 days, custom), a glucose chart with meal, insulin, activity and low-treatment markers, what you have logged today, and shortcuts into Quick Log. Statistics follow data-sufficiency rules (see `src/lib/metrics/periodStats.ts`): time in range needs at least 70% coverage, GMI needs 14+ days, and manual readings are shown as a share of recorded readings instead. The chart never draws across gaps in the data.
+
 Hypo SOS uses an elapsed-time (wall-clock) timer, can sound and vibrate where the browser supports it, and can be minimised to a small timer while you use the app. It cannot alert you if the browser is closed, suspended or the phone is locked. Its emergency wording is awaiting clinical review (`src/data/hypoSos.ts`).
 
 Offline mode is not a real-time glucose monitor. Emergency response should use the user's existing CGM alerts and care plan.

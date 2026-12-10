@@ -44,6 +44,8 @@ export default function QuickLogSection() {
     addActivityLog,
     deleteActivityLog,
     glucoseUnit,
+    quickLogRequest,
+    clearQuickLogRequest,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<LogTab>('all');
@@ -215,6 +217,14 @@ export default function QuickLogSection() {
     setFormDateTimeToNow();
     setModalType(type);
   };
+
+  // My Day shortcuts ask for a specific new-entry form. Open it once, then clear the request.
+  useEffect(() => {
+    if (!quickLogRequest) return;
+    openNewLog(quickLogRequest);
+    clearQuickLogRequest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickLogRequest]);
 
   const prepareRecentMeal = (meal: MealLogEntry) => {
     setEditingId(null);

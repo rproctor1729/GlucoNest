@@ -1,28 +1,32 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { Activity, ArrowUpRight, ChevronDown, Database, Plus, RefreshCw, RotateCcw } from 'lucide-react';
+import { Activity, ArrowUpRight, Database, Plus, RefreshCw, RotateCcw } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { convertGlucose, formatUnitLabel, getTrendSymbol, getGlucoseStatus } from '@/utils/glucoseUtils';
-import { calculateDetailedTIR } from '@/utils/tirCalculator';
 import { translate } from '@/lib/i18n';
 import { getReadingWindow } from '@/utils/chartWindow';
-import TimeInRangeRing from './TimeInRangeRing';
 import TodayCard from './TodayCard';
 import GlucoseDialGauge from './GlucoseDialGauge';
 import OneTapLogModal from './OneTapLogModal';
 import ReportGlucoseProfile from '@/components/report/ReportGlucoseProfile';
 import { calculateAgpProfile } from '@/utils/agp';
 import styles from './DashboardSection.module.css';
-import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceArea, ReferenceLine, Brush } from 'recharts';
+import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceArea, ReferenceLine, ReferenceDot, Brush } from 'recharts';
+import DashboardGreeting from './DashboardGreeting';
+import PeriodStatsPanel from './PeriodStatsPanel';
+import QuickActionsRow from './QuickActionsRow';
+import { describeFreshness } from '@/lib/integrations/nightscoutStatus';
+import { planGlucoseLine, segmentKey } from '@/lib/metrics/chartSeries';
+import { buildChartEvents, nearestIndex, type ChartEvent } from '@/lib/metrics/chartEvents';
 
 export default function DashboardSection() {
   const { readings, currentReading, glucoseUnit, setActiveSection, resetDemoData, dataSource, connectionStatus,
     isNightscoutConnected, lastSuccessfulFetch, connectionError, refreshNightscout, darkMode, targetRange, language,
-    setIsOneTapModalOpen } = useApp();
+    setIsOneTapModalOpen, meals, insulinLogs, activityLogs } = useApp();
   const [timeRange, setTimeRange] = useState<'3h' | '6h' | '12h' | '24h'>('24h');
   const [now, setNow] = useState(() => Date.now());
-  const [glucoseDetailsExpanded, setGlucoseDetailsExpanded] = useState(false);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   // The profile is only calculated once the card is opened.
   const profileReady = useMemo(
@@ -41,8 +45,6 @@ export default function DashboardSection() {
     preference.addEventListener('change', updateMotion);
     return () => preference.removeEventListener('change', updateMotion);
   }, []);
-  const tirStats = calculateDetailedTIR(readings, targetRange.low, targetRange.high);
-
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60 * 1000);
     return () => window.clearInterval(timer);
@@ -64,15 +66,43 @@ export default function DashboardSection() {
     return readings;
   }, [dataSource, readings, timeRange]);
 
-  const chartData = useMemo(() => filteredReadings.map((reading) => ({
-    ...reading,
-    displayValue: glucoseUnit === 'mmol/L'
+  // Readings are never joined across long gaps. Each continuous run gets its own line.
+  // Rows stay one-per-reading so the zoom navigator and the text table stay in step.
+  const linePlan = useMemo(
+    () => planGlucoseLine(filteredReadings.map((reading) => Date.parse(reading.timestamp))),
+    [filteredReadings]
+  );
+
+  const chartData = useMemo(() => filteredReadings.map((reading, index) => {
+    const displayValue = glucoseUnit === 'mmol/L'
       ? Number((reading.value / 18.0182).toFixed(1))
-      : reading.value,
-    chartTime: Number.isFinite(Date.parse(reading.timestamp))
-      ? new Date(reading.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : reading.timeLabel,
-  })), [filteredReadings, glucoseUnit]);
+      : reading.value;
+    const row = {
+      ...reading,
+      displayValue,
+      chartTime: Number.isFinite(Date.parse(reading.timestamp))
+        ? new Date(reading.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : reading.timeLabel,
+    };
+    const segments: Record<string, number | null> = {};
+    for (let segment = 0; segment < linePlan.segmentCount; segment += 1) {
+      segments[segmentKey(segment)] = linePlan.segmentOf[index] === segment ? displayValue : null;
+    }
+    return Object.assign(row, segments);
+  }), [filteredReadings, glucoseUnit, linePlan]);
+
+  const chartTimes = useMemo(() => filteredReadings.map((reading) => Date.parse(reading.timestamp)), [filteredReadings]);
+  const chartEvents = useMemo(() => {
+    const finite = chartTimes.filter(Number.isFinite);
+    if (finite.length === 0) return [] as ChartEvent[];
+    return buildChartEvents(
+      { meals, insulinLogs, activityLogs },
+      Math.min(...finite),
+      Math.max(...finite),
+      dataSource === 'demo'
+    );
+  }, [chartTimes, meals, insulinLogs, activityLogs, dataSource]);
+  const selectedEvent = chartEvents.find((event) => event.id === selectedEventId) ?? null;
 
   const targetLow = glucoseUnit === 'mmol/L'
     ? Number((targetRange.low / 18.0182).toFixed(1))
@@ -88,20 +118,13 @@ export default function DashboardSection() {
   const status = currentReading ? getGlucoseStatus(currentReading.value, targetRange.low, targetRange.high) : null;
   const latestReadingTime = currentReading && Number.isFinite(Date.parse(currentReading.timestamp))
     ? new Date(currentReading.timestamp).toLocaleString() : currentReading?.timeLabel;
-  const readingIsStale = isNightscoutConnected && currentReading && Number.isFinite(Date.parse(currentReading.timestamp)) &&
-    now - Date.parse(currentReading.timestamp) > 10 * 60 * 1000;
-  const rangeRows = [
-    { label: 'Below range', value: tirStats.timeBelowRangePercent, color: '#e8979e' },
-    { label: 'Within range', value: tirStats.inRangePercent, color: '#739b64' },
-    { label: 'Above range', value: tirStats.timeAboveRangePercent, color: '#d6ad61' },
-  ];
-  const details = [
-    { label: 'Average glucose', value: currentReading ? convertGlucose(tirStats.meanGlucose, glucoseUnit) + ' ' + formatUnitLabel(glucoseUnit) : '—' },
-    { label: 'Lowest glucose', value: currentReading ? convertGlucose(tirStats.minReading, glucoseUnit) + ' ' + formatUnitLabel(glucoseUnit) : '—' },
-    { label: 'Highest glucose', value: currentReading ? convertGlucose(tirStats.maxReading, glucoseUnit) + ' ' + formatUnitLabel(glucoseUnit) : '—' },
-    { label: 'Glucose variability (CV)', value: tirStats.hasSufficientVariabilityData ? tirStats.coefficientOfVariation + '%' : 'Insufficient data' },
-    { label: 'Estimated GMI', value: tirStats.hasSufficientGmiData ? tirStats.gmiPercent + '%' : 'Insufficient data' },
-  ];
+  const freshness = describeFreshness(currentReading?.timestamp, now);
+  // Any source can hold an old reading, so staleness is judged on the reading time alone.
+  const readingIsStale = Boolean(currentReading) && dataSource !== 'demo' && freshness.level === 'stale';
+  const sourceName = dataSource === 'demo' ? 'Sample data (not yours)' : isNightscoutConnected ? 'Nightscout (read only)' : 'Your own readings (this browser)';
+  const eventYStep = (yDomainMax - yDomainMin) * 0.07;
+  const eventSlots = new Map<string, number>();
+
   const visibleWindow = getReadingWindow(chartWindow, filteredReadings.length);
   const selectedPeriodReadings = filteredReadings.slice(visibleWindow.startIndex, visibleWindow.endIndex + 1);
   const periodSummary = selectedPeriodReadings.length ? {
@@ -112,6 +135,7 @@ export default function DashboardSection() {
 
   return (
     <div className={styles.dashboard}>
+      <DashboardGreeting />
       <section className={styles.overview + ' bg-white dark:bg-[var(--surface)] border-slate-200 dark:border-slate-800'} aria-label="Glucose overview">
         <div className={styles.sourceBar}>
           <div className={styles.sourceIdentity}><span className={styles.sourceIcon + ' bg-nest-50 text-nest-700 dark:bg-nest-950 dark:text-nest-300'}><Database size={18} /></span><div><span className={styles.sourceLabel + (dataSource === 'demo' ? ' text-amber-800 dark:text-amber-300' : ' text-nest-700 dark:text-nest-300')}>{dataSource === 'demo' ? 'EXPLORING SAMPLE DATA' : isNightscoutConnected ? 'NIGHTSCOUT · READ ONLY' : 'YOUR MANUAL READINGS'}</span><p className="text-slate-500 dark:text-slate-400">{dataSource === 'demo' ? 'A preview of your day. Personal logs stay separate.' : isNightscoutConnected ? 'Last fetched: ' + (lastSuccessfulFetch ? new Date(lastSuccessfulFetch).toLocaleString() : 'Not yet') : 'Your own readings, recorded in this browser.'}</p></div></div>
@@ -136,18 +160,26 @@ export default function DashboardSection() {
                 targetLow={targetRange.low}
                 targetHigh={targetRange.high}
                 timeLabel={latestReadingTime}
-                isStale={Boolean(readingIsStale)}
+                isStale={readingIsStale}
               />
-              <div className={styles.readingTimestamp}><span>{dataSource === 'demo' ? 'Illustrative sample data' : 'Latest available reading'}</span><span>{readingIsStale ? 'STALE READING' : dataSource === 'demo' ? 'SAMPLE' : 'LATEST AVAILABLE'}</span></div>
+              <div className={styles.readingTimestamp}><span>{dataSource === 'demo' ? 'Illustrative sample data' : 'Latest available reading'}</span><span>{readingIsStale ? 'OLD READING' : dataSource === 'demo' ? 'SAMPLE' : freshness.level === 'delayed' ? 'DELAYED' : 'LATEST AVAILABLE'}</span></div>
             </div>
             <div className={styles.rangePanel}>
-              <div className={styles.rangeHeading}><div><p className={styles.eyebrow + ' text-slate-500 dark:text-slate-400'}>THE BIGGER PICTURE</p><h2>Time in range</h2></div><span className={styles.historyPill + ' text-slate-500 bg-slate-50 dark:text-slate-400 dark:bg-slate-900'}>Available history</span></div>
-              <div className={styles.rangeVisual}><TimeInRangeRing percent={tirStats.hasSufficientData ? tirStats.inRangePercent : null} size={128} /><dl className={styles.rangeLegend}>{rangeRows.map(row => <div key={row.label}><dt className="text-slate-500 dark:text-slate-400"><span style={{backgroundColor:row.color}} />{row.label}</dt><dd>{tirStats.hasSufficientData ? row.value + '%' : '—'}</dd></div>)}</dl></div>
-              <p className={styles.rangeNote + ' text-slate-500 dark:text-slate-400'}>{tirStats.hasSufficientData ? 'Target band: ' + targetLow + '–' + targetHigh + ' ' + formatUnitLabel(glucoseUnit) + ' · ' + tirStats.totalReadings + ' readings' : 'At least 12 hours of usable readings are needed for time-based percentages.'}</p>
+              <div className={styles.rangeHeading}><div><p className={styles.eyebrow + ' text-slate-500 dark:text-slate-400'}>ABOUT THIS READING</p><h2>Latest available reading</h2></div></div>
+              <dl className="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Recorded</dt><dd className="font-medium text-slate-900 dark:text-white">{latestReadingTime}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Data source</dt><dd className="font-medium text-slate-900 dark:text-white">{sourceName}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Freshness</dt><dd className="font-medium text-slate-900 dark:text-white">{dataSource === 'demo' ? 'Sample data' : freshness.label}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Trend</dt><dd className="font-medium text-slate-900 dark:text-white">{trend ? `${trend} ${currentReading.trend}` : 'Not provided by this source'}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Your target range</dt><dd className="font-medium text-slate-900 dark:text-white">{targetLow}–{targetHigh} {formatUnitLabel(glucoseUnit)}</dd></div>
+              </dl>
+              {readingIsStale && <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">This is an old reading and not your current glucose. Check your meter or CGM.</p>}
             </div>
           </div>
 
         </> : <div className={styles.emptyState}><span className={styles.emptyIcon + ' text-nest-600 bg-nest-50 dark:text-nest-300 dark:bg-nest-950'}><Activity size={38} strokeWidth={1.3} /></span><h2>No glucose readings available</h2><p className="text-slate-500 dark:text-slate-400">{isNightscoutConnected ? 'The connected instance returned no valid readings. Refresh above to try again.' : 'Add a reading in Quick Log, or use the data connection above to import your readings.'} Sample readings are kept separate from your own data.</p><button type="button" className="button-primary" onClick={() => setActiveSection('quick-log')}>Open Quick Log <ArrowUpRight size={16} /></button></div>}
+      </section>
+      <PeriodStatsPanel />
       {currentReading && <div className={`${styles.chartPanel} border-slate-100 dark:border-slate-800`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
@@ -207,6 +239,7 @@ export default function DashboardSection() {
                 content={({ active, payload }) => {
                   if (active && payload && payload.length) {
                     const data = payload[0].payload;
+                    if (data.displayValue === null || data.displayValue === undefined) return null;
                     return (
                       <div className="bg-slate-900 dark:bg-slate-800 text-white p-3 rounded-xl shadow-xl text-xs space-y-1 border border-slate-700">
                         <div className="font-mono text-slate-400">{data.timeLabel}</div>
@@ -224,21 +257,104 @@ export default function DashboardSection() {
               {showTargetBand && <ReferenceArea y1={targetLow} y2={targetHigh} fill="#10b981" fillOpacity={darkMode ? 0.12 : 0.12} />}
               {showTargetBand && <ReferenceLine y={targetHigh} stroke={darkMode ? '#334155' : '#e2e8f0'} strokeDasharray="3 3" />}
               {showTargetBand && <ReferenceLine y={targetLow} stroke={darkMode ? '#334155' : '#e2e8f0'} strokeDasharray="3 3" />}
-              <Area isAnimationActive={!reducedMotion && !chartWindow} animationDuration={900} animationEasing="ease-out"
-                fill={`url(#${chartGradientId})`}
-                type="monotone"
-                dataKey="displayValue"
-                stroke={darkMode ? '#a3c7ab' : '#527e5e'}
-                strokeWidth={3}
-                dot={false}
-                activeDot={{ r: 5, fill: '#5c9183', stroke: '#ffffff', strokeWidth: 2 }}
-              />
+              {linePlan.mode === 'segments'
+                ? Array.from({ length: linePlan.segmentCount }, (_, segment) => (
+                    <Area key={segment} isAnimationActive={!reducedMotion && !chartWindow} animationDuration={900} animationEasing="ease-out"
+                      fill={`url(#${chartGradientId})`}
+                      type="monotone"
+                      dataKey={segmentKey(segment)}
+                      connectNulls={false}
+                      stroke={darkMode ? '#a3c7ab' : '#527e5e'}
+                      strokeWidth={3}
+                      dot={false}
+                      activeDot={{ r: 5, fill: '#5c9183', stroke: '#ffffff', strokeWidth: 2 }}
+                    />
+                  ))
+                : <Area isAnimationActive={false}
+                    fill="none"
+                    stroke="none"
+                    dataKey="displayValue"
+                    connectNulls={false}
+                    dot={{ r: 3.5, fill: darkMode ? '#a3c7ab' : '#527e5e', stroke: '#ffffff', strokeWidth: 1 }}
+                    activeDot={{ r: 6, fill: '#5c9183', stroke: '#ffffff', strokeWidth: 2 }}
+                  />}
+              {chartEvents.map((event) => {
+                const index = nearestIndex(chartTimes, event.time);
+                const point = chartData[index];
+                if (!point) return null;
+                const slot = eventSlots.get(point.chartTime) ?? 0;
+                eventSlots.set(point.chartTime, slot + 1);
+                const selected = event.id === selectedEventId;
+                const fill = event.kind === 'meal' ? '#a8741a' : event.kind === 'insulin' ? '#1f6f78' : event.kind === 'activity' ? '#4a7a45' : '#b4475a';
+                return (
+                  <ReferenceDot
+                    key={event.id}
+                    x={point.chartTime}
+                    y={yDomainMin + eventYStep * (1 + slot)}
+                    ifOverflow="extendDomain"
+                    shape={(dot: { cx?: number; cy?: number }) => (
+                      <g
+                        transform={`translate(${dot.cx ?? 0},${dot.cy ?? 0})`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${event.kindLabel}: ${event.title}. Show details`}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => setSelectedEventId(event.id)}
+                        onKeyDown={(keyEvent) => { if (keyEvent.key === 'Enter' || keyEvent.key === ' ') { keyEvent.preventDefault(); setSelectedEventId(event.id); } }}
+                      >
+                        {event.kind === 'insulin'
+                          ? <rect x={-8} y={-8} width={16} height={16} transform="rotate(45)" fill={fill} stroke={selected ? '#111827' : '#ffffff'} strokeWidth={selected ? 3 : 1.5} />
+                          : event.kind === 'hypo-treatment'
+                            ? <rect x={-9} y={-9} width={18} height={18} rx={3} fill={fill} stroke={selected ? '#111827' : '#ffffff'} strokeWidth={selected ? 3 : 1.5} />
+                            : <circle r={9} fill={fill} stroke={selected ? '#111827' : '#ffffff'} strokeWidth={selected ? 3 : 1.5} />}
+                        <text textAnchor="middle" dy="0.35em" fontSize={10} fontWeight={700} fill="#ffffff" pointerEvents="none">{event.symbol}</text>
+                      </g>
+                    )}
+                  />
+                );
+              })}
               {chartData.length > 1 && <Brush ariaLabel="Glucose history zoom handle. Use left and right arrow keys to change the visible time window." startIndex={visibleWindow.startIndex} endIndex={visibleWindow.endIndex} onChange={range => { if (range.startIndex !== undefined && range.endIndex !== undefined) setChartWindow({startIndex:range.startIndex,endIndex:range.endIndex}); }} dataKey="chartTime" height={28} travellerWidth={9} stroke={darkMode ? '#65816b' : '#a7b99a'} fill={darkMode ? '#16241d' : '#f4f7ed'} tickFormatter={() => ''}><AreaChart><Area dataKey="displayValue" stroke="#7f9b70" fill="#7f9b7025" isAnimationActive={false} /></AreaChart></Brush>}
             </AreaChart>
           </ResponsiveContainer>
         </div>
 
         <p className={styles.navigatorHint + ' text-slate-500 dark:text-slate-400'}>Hover or use the arrow keys to inspect readings. Drag the navigator handles to zoom within this period.</p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          {linePlan.mode === 'points'
+            ? 'Readings here are spread out, so each one is shown as a dot and nothing is drawn between them.'
+            : 'Where the line stops, no readings were recorded. GlucoNest does not draw across those gaps.'}
+        </p>
+        {chartEvents.length > 0 && (
+          <div className="space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Logged events in this period</h3>
+            <ul className="flex flex-wrap gap-2" aria-label="Logged events">
+              {chartEvents.map((event) => (
+                <li key={event.id}>
+                  <button
+                    type="button"
+                    aria-pressed={event.id === selectedEventId}
+                    onClick={() => setSelectedEventId(event.id === selectedEventId ? null : event.id)}
+                    className={`min-h-[40px] rounded-lg border px-3 text-xs font-medium ${
+                      event.id === selectedEventId
+                        ? 'border-slate-900 bg-slate-100 text-slate-900 dark:border-white dark:bg-slate-800 dark:text-white'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="font-bold">{event.symbol}</span> {new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} {event.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {selectedEvent && (
+              <div role="region" aria-label="Selected event details" className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{selectedEvent.kindLabel} · {new Date(selectedEvent.timestamp).toLocaleString()}</p>
+                <p className="mt-0.5 font-semibold text-slate-900 dark:text-white">{selectedEvent.title}</p>
+                <p className="mt-1 text-slate-700 dark:text-slate-300">{selectedEvent.detail}</p>
+                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">M meal, I insulin entry, A activity, L low treatment. Entries are what you recorded; other factors may also affect glucose.</p>
+              </div>
+            )}
+          </div>
+        )}
         <details className="border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
           <summary className="cursor-pointer font-semibold text-nest-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nest-500 dark:text-nest-300">
             Text alternative: view chart readings
@@ -305,13 +421,7 @@ export default function DashboardSection() {
         </details>
       )}
       <TodayCard />
-      {currentReading && <>
-          <div className={styles.detailArea + ' border-slate-100 dark:border-slate-800'}><button type="button" aria-expanded={glucoseDetailsExpanded} aria-controls="glucose-details" className={styles.detailToggle + ' text-nest-700 dark:text-nest-300'} onClick={() => setGlucoseDetailsExpanded(v => !v)}>{glucoseDetailsExpanded ? translate(language,'dashboard.hideDetails') : translate(language,'dashboard.details')}<ChevronDown size={15} style={{transform:glucoseDetailsExpanded ? 'rotate(180deg)' : undefined}} /></button>
-            {glucoseDetailsExpanded && <div id="glucose-details" className={styles.detailContent}><dl>{details.map(item => <div key={item.label}><dt className="text-slate-500 dark:text-slate-400">{item.label}</dt><dd>{item.value}</dd></div>)}</dl>{tirStats.hasSufficientGmiData && <p className="text-slate-500 dark:text-slate-400">Estimated GMI is a CGM-derived estimate, not laboratory HbA1c.</p>}</div>}
-          </div>
-
-      </>}
-      </section>
+      <QuickActionsRow />
       <OneTapLogModal />
     </div>
   );

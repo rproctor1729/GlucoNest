@@ -109,6 +109,15 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - [ ] Chrome and Safari on phone, Edge on desktop, and Firefox on desktop.
 - [ ] Install to home screen (Android and iPhone) and open offline.
 
+**My Day (Phase 2)**
+- [ ] Greeting and date match the phone's local time; wording is supportive, with no "good/bad" labels.
+- [ ] Statistics: switch Today, 7, 14, 30 days and a custom range. With a few manual readings you see "Readings in range" (share of readings) and a note that it is not continuous monitoring. With CGM data you see time in range, and GMI only for 14+ days with enough coverage. Withheld numbers show a reason.
+- [ ] An invalid custom range (end before start, future start) shows a message and no numbers.
+- [ ] Chart: the line stops at gaps with no readings; sparse manual readings appear as dots. Meal (M), insulin (I), activity (A) and low-treatment (L) markers appear, can be tapped or reached with Tab and Enter, and open their details. The "Logged events" buttons do the same.
+- [ ] An old reading (over 30 minutes) is labelled as old and "not your current glucose", for manual and Nightscout sources.
+- [ ] Today's summary shows entry counts and estimated carbs, never a total insulin dose, plus the "may not reflect everything" note.
+- [ ] Quick actions: Log glucose / meal / insulin / activity open the matching Quick Log form; Food library and Doctor report navigate correctly.
+
 ## Not yet tested (be honest about these)
 
 - Real slow-network results (step 7 simulates them; a real phone on weak network is still the truth).
