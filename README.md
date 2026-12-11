@@ -80,3 +80,6 @@ React Bits attribution and the applicable license are retained in [licenses/reac
 
 ### My Diabetes Timeline
 A chronological day view inside My Day, derived from your meals, insulin entries, activity, readings and contextual notes. Notes are stored locally and included in backups. The timeline only shows what you recorded; it does not interpret it.
+
+### Glucose Intelligence (patterns)
+`src/lib/insights/` finds repeated patterns (readings below/above your range in the same time window, high variability, data gaps) with deterministic rules. Every observation shows its evidence ("Why am I seeing this?"), needs at least 5 days of readings, ignores sample data, and never gives dose, food or treatment advice.
