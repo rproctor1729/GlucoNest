@@ -6,6 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { convertGlucose, formatUnitLabel } from '@/utils/glucoseUtils';
 import { calculateDetailedTIR } from '@/utils/tirCalculator';
 import { findRepeatedMealObservation } from '@/utils/mealObservations';
+import { detectInsights } from '@/lib/insights/patterns';
 
 export default function InsightsSection() {
   const { readings, meals, glucoseUnit, dataSource, targetRange, setActiveSection } = useApp();
@@ -14,6 +15,10 @@ export default function InsightsSection() {
   const observation = useMemo(() => findRepeatedMealObservation(meals, personalReadings), [meals, personalReadings]);
   const unit = formatUnitLabel(glucoseUnit);
   const fmt = (value: number) => convertGlucose(value, glucoseUnit);
+  const patterns = useMemo(
+    () => detectInsights(personalReadings, { now: Date.now(), target: targetRange, format: (v) => `${convertGlucose(v, glucoseUnit)} ${formatUnitLabel(glucoseUnit)}` }),
+    [personalReadings, targetRange, glucoseUnit]
+  );
   const metrics = [
     { label: 'Average glucose', value: stats.totalReadings ? `${fmt(stats.meanGlucose)} ${unit}` : '—', note: `${stats.totalReadings} valid readings in your active source.` },
     { label: 'Time in your range', value: stats.hasSufficientData ? `${stats.inRangePercent}%` : '—', note: `${fmt(targetRange.low)}–${fmt(targetRange.high)} ${unit}` },
@@ -89,6 +94,33 @@ export default function InsightsSection() {
                 At least 12 hours of usable, closely spaced readings are needed for time-based percentages. Current coverage: {Math.floor(stats.coverageMinutes / 60)} hours.
               </p>
             )}
+          </section>
+
+          <section className="nest-card p-5 sm:p-6" aria-labelledby="patterns-title">
+            <h2 id="patterns-title" className="text-lg font-semibold">Patterns in your readings</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Last {patterns.windowDays} days. Calculated on your device from your own readings.</p>
+            {patterns.reason && <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{patterns.reason}</p>}
+            {patterns.insights.length > 0 && (
+              <ul className="mt-4 space-y-3">
+                {patterns.insights.map((insight) => (
+                  <li key={insight.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{insight.title}</p>
+                    <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{insight.observation}</p>
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      {insight.strength === 'consistent' ? 'Appeared consistently in this period.' : 'Appeared a few times. More days of readings will show whether it repeats.'}
+                    </p>
+                    <details className="mt-2">
+                      <summary className="min-h-[40px] cursor-pointer text-xs font-semibold text-nest-700 dark:text-nest-300">Why am I seeing this?</summary>
+                      <ul className="mt-1 list-disc pl-5 text-xs text-slate-600 dark:text-slate-300">
+                        {insight.evidence.facts.map((fact) => <li key={fact}>{fact}</li>)}
+                        {insight.evidence.dates.length > 0 && <li>Dates: {insight.evidence.dates.join(', ')}</li>}
+                      </ul>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-4 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{patterns.disclaimer}</p>
           </section>
 
           <section className="nest-card p-5 sm:p-6">

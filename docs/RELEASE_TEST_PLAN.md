@@ -134,3 +134,9 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - Sample records are labelled "Sample" and cannot be edited.
 - Notes appear in encrypted/plain backups and restore without duplicates; "Delete all data" removes them.
 - Check half-hour time zones (e.g. Asia/Kolkata): sensor readings group by local hour.
+
+## Glucose Intelligence (Phase 4)
+- With fewer than 5 days of readings, My Day insights shows why no patterns appear (no guesses).
+- Repeated lows/highs in a 3-hour window appear with "Why am I seeing this?" evidence and dates.
+- Units follow the glucose unit setting; sample data never produces patterns.
+- Wording contains no advice, no causes and no judgemental terms.
