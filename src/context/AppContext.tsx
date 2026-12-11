@@ -770,7 +770,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
 
   // Merge notes from a backup. Existing notes with the same id are replaced.
   const importNotes = (incoming: NoteLogEntry[]): boolean => {
-    const byId = new Map(latestNotes.current.map((n) => [n.id, n]));
+    const byId = new Map<string, NoteLogEntry>(latestNotes.current.map((n): [string, NoteLogEntry] => [n.id, n]));
     for (const note of incoming) byId.set(note.id, { ...note, isDemo: false });
     const updated = sortNotes([...byId.values()]);
     if (!persistLocalValue(LOCAL_DATA_KEYS.notes, updated)) return false;
