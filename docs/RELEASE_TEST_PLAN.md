@@ -140,3 +140,8 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - Repeated lows/highs in a 3-hour window appear with "Why am I seeing this?" evidence and dates.
 - Units follow the glucose unit setting; sample data never produces patterns.
 - Wording contains no advice, no causes and no judgemental terms.
+
+## Food observations (Phase 5, first slice)
+- Insights "Repeated meal observations" lists every food with 5+ usable entries, showing median and range plus the caveat note.
+- Entries missing a reading before/after are reported as left out, never estimated.
+- Food detail shows the library tip as a "General note" with a not-clinician-reviewed line.

@@ -83,3 +83,6 @@ A chronological day view inside My Day, derived from your meals, insulin entries
 
 ### Glucose Intelligence (patterns)
 `src/lib/insights/` finds repeated patterns (readings below/above your range in the same time window, high variability, data gaps) with deterministic rules. Every observation shows its evidence ("Why am I seeing this?"), needs at least 5 days of readings, ignores sample data, and never gives dose, food or treatment advice.
+
+### Food observations
+`src/lib/food/personalResponse.ts` summarises your own logged meals against your own readings (median and full range, entries used and skipped). Foods are never rated or labelled, and the wording never claims a cause or predicts a reading. Library tips are shown as general, non-clinician-reviewed notes.

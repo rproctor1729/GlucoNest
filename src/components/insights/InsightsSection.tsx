@@ -5,14 +5,15 @@ import { Activity, ArrowDown } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { convertGlucose, formatUnitLabel } from '@/utils/glucoseUtils';
 import { calculateDetailedTIR } from '@/utils/tirCalculator';
-import { findRepeatedMealObservation } from '@/utils/mealObservations';
+import { foodObservations, describeObservation, FOOD_OBSERVATION_NOTE } from '@/lib/food/personalResponse';
 import { detectInsights } from '@/lib/insights/patterns';
 
 export default function InsightsSection() {
   const { readings, meals, glucoseUnit, dataSource, targetRange, setActiveSection } = useApp();
   const personalReadings = useMemo(() => dataSource === 'demo' ? [] : readings.filter(r => !r.isDemo), [readings, dataSource]);
   const stats = useMemo(() => calculateDetailedTIR(personalReadings, targetRange.low, targetRange.high), [personalReadings, targetRange]);
-  const observation = useMemo(() => findRepeatedMealObservation(meals, personalReadings), [meals, personalReadings]);
+  const observations = useMemo(() => foodObservations(meals, personalReadings), [meals, personalReadings]);
+  const fmtUnit = (value: number) => `${convertGlucose(value, glucoseUnit)} ${formatUnitLabel(glucoseUnit)}`;
   const unit = formatUnitLabel(glucoseUnit);
   const fmt = (value: number) => convertGlucose(value, glucoseUnit);
   const patterns = useMemo(
@@ -125,13 +126,23 @@ export default function InsightsSection() {
 
           <section className="nest-card p-5 sm:p-6">
             <h2 className="text-lg font-semibold">Repeated meal observations</h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              {observation ? (
-                <>Across {observation.count} entries of <strong>{observation.food}</strong>, the average observed peak change was {observation.averageChange > 0 ? '+' : observation.averageChange < 0 ? '−' : ''}{fmt(Math.abs(observation.averageChange))} {unit}. This describes these logs; it does not predict your next reading.</>
-              ) : (
-                'Add at least five entries of the same food, each with a reading within 30 minutes before and 1–3 hours after the meal, to see an observation.'
-              )}
-            </p>
+            {observations.length ? (
+              <>
+                <ul className="mt-3 space-y-3">
+                  {observations.map((o) => (
+                    <li key={o.key} className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                      <strong>{o.food}.</strong> {describeObservation(o, fmtUnit)}
+                      {o.skipped > 0 && <span className="text-xs text-slate-500 dark:text-slate-400"> {o.skipped} other {o.skipped === 1 ? 'entry was' : 'entries were'} left out for missing readings.</span>}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{FOOD_OBSERVATION_NOTE}</p>
+              </>
+            ) : (
+              <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                Add at least five entries of the same food, each with a reading within 30 minutes before and 1–3 hours after the meal, to see an observation.
+              </p>
+            )}
           </section>
         </>
       )}
