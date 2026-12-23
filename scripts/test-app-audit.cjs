@@ -15,7 +15,7 @@ const { sectionFromHash, NAVIGATION_SECTIONS, myDayViewFromHash } = load('src/li
 const { localDateTimeInputs, parseLocalDateTime } = load('src/utils/localDateTime.ts');
 const { buildReport } = load('src/utils/doctorReport.ts');
 const { summarizeToday } = load('src/utils/today.ts');
-const { findRepeatedMealObservation } = load('src/utils/mealObservations.ts');
+const { foodObservations } = load('src/lib/food/personalResponse.ts');
 
 function sourceFiles(directory = path.resolve('src')) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
@@ -93,11 +93,11 @@ test('meal observations preserve decreases and count each food only once per mea
     meals.push({ timestamp: new Date(time).toISOString(), name: 'Rice', items: [{ name: 'Rice' }, { name: ' rice ' }] });
     readings.push({ timestamp: new Date(time - 600000).toISOString(), value: 150 }, { timestamp: new Date(time + 7200000).toISOString(), value: 100 });
   }
-  assert.equal(findRepeatedMealObservation(meals.slice(0, 4), readings), null);
-  const result = findRepeatedMealObservation(meals, readings);
-  assert.equal(result.count, 5);
-  assert.equal(result.averageChange, -50);
-  assert.equal(findRepeatedMealObservation(meals.map(m => ({ ...m, isDemo: true })), readings), null);
+  assert.equal(foodObservations(meals.slice(0, 4), readings).length, 0);
+  const [result] = foodObservations(meals, readings);
+  assert.equal(result.entries, 5);
+  assert.equal(result.medianChange, -50);
+  assert.equal(foodObservations(meals.map(m => ({ ...m, isDemo: true })), readings).length, 0);
 });
 
 test('every referenced local image and manifest icon exists', () => {

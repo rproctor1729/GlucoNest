@@ -54,8 +54,8 @@ export default function FoodPortionDialog({ food, onClose, onAdded }: Props) {
                 <div key={label}><dt>{label} per serving</dt><dd>{value == null ? 'Unavailable' : `${value} g`}</dd></div>
               )}
             </dl>
-            {food.t1dTip && <p>{food.t1dTip}</p>}
-            <p>Source: {food.sourceOrVerification}</p>
+            {food.t1dTip && <p><strong>General note:</strong> {food.t1dTip} <em>This is general information, not reviewed by a clinician, and your own response may differ.</em></p>}
+            <p>Source: {food.sourceOrVerification}. Values are approximate; packaging or your dietitian’s figures take priority.</p>
           </details>
           <div className={styles.total}><span>Estimated carbs</span><output aria-live="polite">{valid ? `${carbs} g` : '—'}</output></div>
           {!valid && <p className={styles.hint}>Enter 0.25 to 20 servings.</p>}
