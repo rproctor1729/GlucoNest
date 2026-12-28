@@ -152,3 +152,9 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - Patterns, low-treatment count and in-period notes appear; sample data never does.
 - Print preview: editing controls hidden, questions and points visible.
 - "Delete all data" removes questions.
+
+## Knowledge Assistant (Phase 7, first slice)
+- Hub landing: ask "what is a CGM" and get relevant lessons; results are announced to screen readers.
+- Ask "how much insulin should I take": dose message shown, no number, lessons still listed.
+- Ask "my friend is unconscious": emergency message with 112 and an Open Hypo SOS button.
+- Network tab shows no request when asking a question.

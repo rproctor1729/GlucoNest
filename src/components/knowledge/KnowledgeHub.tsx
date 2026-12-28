@@ -6,6 +6,7 @@ import { Activity, ArrowRight, BookOpen, ClipboardList, Dna, Footprints, Heart, 
 import { categories, categoryHref, guideHref, HUB, practicalGuides, pathways, searchTopics, topicById, topicHref, type LibraryItem } from '@/lib/knowledge';
 import TopicReader, { EmergencyNotice } from './TopicReader';
 import InsulinExplorer from './insulin/InsulinExplorer';
+import KnowledgeAssistant from './KnowledgeAssistant';
 import InsulinDetail from './insulin/InsulinDetail';
 import { INSULIN_HUB, insulinById } from '@/lib/insulinExplorer';
 import styles from './KnowledgeHub.module.css';
@@ -94,6 +95,7 @@ export default function KnowledgeHub() {
             <option value="">All categories</option>{categories.map(item => <option key={item.id} value={item.id}>{item.short}</option>)}</select></label>
         </div>
       </section>
+      {!listing && !kind && <KnowledgeAssistant />}
       {listing ? <section aria-label="Search results"><div className={styles.sectionHead}><h2><span role="status">{results.length} {results.length === 1 ? 'topic' : 'topics'}</span></h2>
         {(category || query) && <a href={HUB + '/topics'} onClick={reset}>Clear search and category</a>}</div>
         {results.length ? <TopicLinks items={results.slice(0, limit)} /> : <p>No matches. Try “low sugar”, “CGM” or “carbs”, or choose All categories.</p>}

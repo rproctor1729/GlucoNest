@@ -89,3 +89,6 @@ A chronological day view inside My Day, derived from your meals, insulin entries
 
 ### Appointment Companion
 The Doctor Report now includes "Appointment preparation": your own questions (stored only on this device, up to 30, removed by "Delete all data"), the pattern observations from Glucose Intelligence for the report period, low-treatment count, and notes you recorded. It prints with the report and gives no treatment advice. Questions are not yet part of encrypted backups.
+
+### Knowledge Assistant
+The Knowledge Hub landing page has "Ask the Knowledge Hub": a local, deterministic question box (`src/lib/knowledgeAssistant.ts`) that ranks existing lessons for a question. Nothing is sent anywhere. Emergency wording shows emergency help and a Hypo SOS button first; dose or ratio requests are declined with a pointer to the care team. Learning paths and the Insulin Explorer already existed and are unchanged.
