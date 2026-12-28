@@ -145,3 +145,10 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - Insights "Repeated meal observations" lists every food with 5+ usable entries, showing median and range plus the caveat note.
 - Entries missing a reading before/after are reported as left out, never estimated.
 - Food detail shows the library tip as a "General note" with a not-clinician-reviewed line.
+
+## Appointment Companion (Phase 6, first slice)
+- Doctor Report shows "Appointment preparation"; add/remove questions; blanks, duplicates and the 30-question limit are refused with a message.
+- Reload: questions persist. Corrupt stored value: inputs disabled, stored data untouched.
+- Patterns, low-treatment count and in-period notes appear; sample data never does.
+- Print preview: editing controls hidden, questions and points visible.
+- "Delete all data" removes questions.

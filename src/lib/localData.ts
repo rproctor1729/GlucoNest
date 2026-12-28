@@ -15,6 +15,7 @@ export const LOCAL_DATA_KEYS = {
   readings: 'gluconest_manual_readings',
   feedback: 'gluconest_feedback',
   notes: 'gluconest_notes',
+  appointmentQuestions: 'gluconest_appointment_questions',
 } as const;
 
 export interface LocalDataBackup {

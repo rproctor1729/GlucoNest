@@ -6,6 +6,7 @@ import { buildReport } from '@/utils/doctorReport';
 import GlossaryTerm from '@/components/common/GlossaryTerm';
 import { GLOSSARY } from '@/utils/glossary';
 import ReportGlucoseProfile from './ReportGlucoseProfile';
+import AppointmentPrep from './AppointmentPrep';
 
 const PERIODS = [14, 30, 90];
 const MMOL_FACTOR = 18.0182;
@@ -140,6 +141,8 @@ export default function DoctorReportSection() {
           <p>{report.meals.length} meals logged, {totalCarbs} g carbohydrate in total.</p>
           <p>{report.insulin.length} insulin entries, {totalUnits} units in total, as recorded.</p>
         </section>
+
+        <AppointmentPrep from={report.from} to={report.to} lowTreatmentCount={report.meals.filter((m) => m.mealType === 'hypo-treatment').length} />
 
         <section className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
           <h4 className="font-semibold text-slate-900 dark:text-white text-sm">Terms</h4>

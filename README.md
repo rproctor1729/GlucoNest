@@ -86,3 +86,6 @@ A chronological day view inside My Day, derived from your meals, insulin entries
 
 ### Food observations
 `src/lib/food/personalResponse.ts` summarises your own logged meals against your own readings (median and full range, entries used and skipped). Foods are never rated or labelled, and the wording never claims a cause or predicts a reading. Library tips are shown as general, non-clinician-reviewed notes.
+
+### Appointment Companion
+The Doctor Report now includes "Appointment preparation": your own questions (stored only on this device, up to 30, removed by "Delete all data"), the pattern observations from Glucose Intelligence for the report period, low-treatment count, and notes you recorded. It prints with the report and gives no treatment advice. Questions are not yet part of encrypted backups.
