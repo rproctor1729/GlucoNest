@@ -145,3 +145,23 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - Insights "Repeated meal observations" lists every food with 5+ usable entries, showing median and range plus the caveat note.
 - Entries missing a reading before/after are reported as left out, never estimated.
 - Food detail shows the library tip as a "General note" with a not-clinician-reviewed line.
+
+## Appointment Companion (Phase 6, first slice)
+- Doctor Report shows "Appointment preparation"; add/remove questions; blanks, duplicates and the 30-question limit are refused with a message.
+- Reload: questions persist. Corrupt stored value: inputs disabled, stored data untouched.
+- Patterns, low-treatment count and in-period notes appear; sample data never does.
+- Print preview: editing controls hidden, questions and points visible.
+- "Delete all data" removes questions.
+
+## Knowledge Assistant (Phase 7, first slice)
+- Hub landing: ask "what is a CGM" and get relevant lessons; results are announced to screen readers.
+- Ask "how much insulin should I take": dose message shown, no number, lessons still listed.
+- Ask "my friend is unconscious": emergency message with 112 and an Open Hypo SOS button.
+- Network tab shows no request when asking a question.
+
+## My Diabetes Kit (Phase 8, first slice)
+- T1D Essentials shows My Diabetes Kit; "Start with a general checklist" adds six generic items.
+- Add item with/without a date; duplicates, invalid dates and 60+ items are refused with a message.
+- Pack/unpack by keyboard; "x of y packed" updates; reload keeps state; corrupt value disables inputs.
+- Dates in the past or within 30 days show wording that says to check the product, never "safe/unsafe".
+- Delete all data removes the kit.
