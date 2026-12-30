@@ -8,6 +8,7 @@ import type { StoreCategoryId, StoreProduct } from '@/types/store';
 import CategoryFilter from './CategoryFilter';
 import ProductCard from './ProductCard';
 import ProductDetailModal from './ProductDetailModal';
+import MyKit from './MyKit';
 import styles from '../catalog/Catalog.module.css';
 
 export default function StoreSection() {
@@ -33,6 +34,8 @@ export default function StoreSection() {
       <section className={styles.banner} aria-label="Introduction">
         <p>A curated showcase of useful everyday products for living with Type 1 diabetes. Explore here, then visit the seller’s website to buy.</p>
       </section>
+
+      <MyKit />
 
       <div className={styles.toolbar}>
         <label className={styles.searchField}>

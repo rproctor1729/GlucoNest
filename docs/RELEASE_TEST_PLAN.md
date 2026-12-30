@@ -158,3 +158,10 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - Ask "how much insulin should I take": dose message shown, no number, lessons still listed.
 - Ask "my friend is unconscious": emergency message with 112 and an Open Hypo SOS button.
 - Network tab shows no request when asking a question.
+
+## My Diabetes Kit (Phase 8, first slice)
+- T1D Essentials shows My Diabetes Kit; "Start with a general checklist" adds six generic items.
+- Add item with/without a date; duplicates, invalid dates and 60+ items are refused with a message.
+- Pack/unpack by keyboard; "x of y packed" updates; reload keeps state; corrupt value disables inputs.
+- Dates in the past or within 30 days show wording that says to check the product, never "safe/unsafe".
+- Delete all data removes the kit.

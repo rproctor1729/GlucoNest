@@ -92,3 +92,6 @@ The Doctor Report now includes "Appointment preparation": your own questions (st
 
 ### Knowledge Assistant
 The Knowledge Hub landing page has "Ask the Knowledge Hub": a local, deterministic question box (`src/lib/knowledgeAssistant.ts`) that ranks existing lessons for a question. Nothing is sent anywhere. Emergency wording shows emergency help and a Hypo SOS button first; dose or ratio requests are declined with a pointer to the care team. Learning paths and the Insulin Explorer already existed and are unchanged.
+
+### My Diabetes Kit
+T1D Essentials starts with a personal packing checklist (`src/lib/kit/kit.ts`): generic starter items, your own items, optional date-on-label reminders (soon = within 30 days). Stored only on this device, removed by "Delete all data". GlucoNest makes no storage, stability, price or stock claims. `scripts/test-community-safety.cjs` guards the doctors and store listings against rankings, ratings, prices and stock.
