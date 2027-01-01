@@ -209,3 +209,105 @@ test('backup restores notes and logs together and rolls back if notes cannot be 
   assert.equal(app().manualReadings.length, 2);
   assert.equal(app().notes.length, 1);
 });
+
+test('v3 restore merges kit and appointment questions, restores range only by choice, and delete clears live state', async t => {
+  const app = await mount(t);
+  const original = { id: 'q-local', text: 'Local question', createdAt: new Date().toISOString() };
+  const incoming = { id: 'q-incoming', text: 'Imported question', createdAt: new Date().toISOString() };
+  const kit = { id: 'k1', label: 'Synthetic item', packed: false };
+  const backup = { app: 'GlucoNest', schemaVersion: 1, exportedAt: new Date().toISOString(), data: { manualReadings: [], meals: [], insulinLogs: [], activityLogs: [], feedbackList: [] } };
+  const extras = { appointmentQuestions: [incoming], kit: [kit], targetRange: { low: 80, high: 170 } };
+  await React.act(() => assert.equal(app().saveAppointmentQuestions([original]), true));
+  await React.act(() => app().importLocalDataBackup(backup, [], extras));
+  assert.deepEqual(app().appointmentQuestions, [original, incoming]);
+  assert.deepEqual(app().kitItems, [kit]);
+  assert.deepEqual(app().targetRange, { low: 70, high: 180 });
+  await React.act(() => app().importLocalDataBackup(backup, [], extras, true));
+  assert.deepEqual(app().targetRange, extras.targetRange);
+  await React.act(() => assert.equal(app().deleteAllPersonalData(), true));
+  assert.deepEqual(app().appointmentQuestions, []);
+  assert.deepEqual(app().kitItems, []);
+  assert.equal(window.localStorage.getItem('gluconest_kit'), null);
+  assert.equal(window.localStorage.getItem('gluconest_appointment_questions'), null);
+});
+
+test('stale kit edits cannot overwrite newer local items; v3 restore rolls back when kit write fails', async t => {
+  const app = await mount(t);
+  const key = 'gluconest_kit';
+  const local = { id: 'k-local', label: 'Local item', packed: false };
+  const incoming = { id: 'k-incoming', label: 'Incoming item', packed: true };
+  const q = { id: 'q1', text: 'Synthetic question', createdAt: new Date().toISOString() };
+  const backup = { app: 'GlucoNest', schemaVersion: 1, exportedAt: new Date().toISOString(), data: { manualReadings: [], meals: [], insulinLogs: [], activityLogs: [], feedbackList: [] } };
+  await React.act(() => assert.equal(app().saveKitItems([local]), true));
+  const original = window.Storage.prototype.setItem;
+  const broken = t.mock.method(window.Storage.prototype, 'setItem', function(key, value) {
+    if (key === 'gluconest_kit') throw new Error('quota');
+    return original.call(this, key, value);
+  });
+  await React.act(() => assert.throws(() => app().importLocalDataBackup(backup, [], { appointmentQuestions: [q], kit: [incoming], targetRange: { low: 80, high: 170 } }), /could not be saved/));
+  assert.deepEqual(app().appointmentQuestions, []);
+  assert.equal(window.localStorage.getItem('gluconest_appointment_questions'), null);
+  assert.deepEqual(app().kitItems, [local]);
+  broken.mock.restore();
+  window.localStorage.setItem(key, JSON.stringify([incoming]));
+  await React.act(() => assert.equal(app().saveKitItems([local]), false));
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(key)), [incoming]);
+});
+
+test('existing display preferences do not bypass onboarding and failed saves never mark it complete', async t => {
+  const app = await mount(t, null, () => window.localStorage.setItem('gluconest_dark', 'false'));
+  assert.equal(app().onboardingComplete, false);
+  assert.equal(window.localStorage.getItem('gluconest_onboarding_complete'), null);
+  const original = window.Storage.prototype.setItem;
+  const broken = t.mock.method(window.Storage.prototype, 'setItem', function(key, value) {
+    if (key === 'gluconest_target_range') throw new Error('quota');
+    return original.call(this, key, value);
+  });
+  const prefs = { language: 'en', glucoseUnit: 'mg/dL', targetRange: { low: 70, high: 180 }, connectDataSource: false };
+  await React.act(() => assert.equal(app().completeOnboarding(prefs), false));
+  assert.equal(window.localStorage.getItem('gluconest_onboarding_complete'), null);
+  broken.mock.restore();
+  await React.act(() => assert.equal(app().completeOnboarding(prefs), true));
+  assert.equal(window.localStorage.getItem('gluconest_onboarding_complete'), 'true');
+});
+
+test('quick add traps keyboard focus, Escape dismisses, and focus returns to trigger', async t => {
+  const app = await mount(t, '../src/components/dashboard/OneTapLogModal.tsx');
+  const trigger = document.createElement('button');
+  trigger.textContent = 'Open quick add';
+  document.body.appendChild(trigger);
+  trigger.focus();
+  await React.act(async () => {
+    app().setActiveSection('my-day');
+    app().setIsOneTapModalOpen(true);
+  });
+  await React.act(() => new Promise(resolve => setTimeout(resolve, 30)));
+  const dialog = document.querySelector('[role="dialog"]');
+  assert.ok(dialog);
+  assert.ok(dialog.contains(document.activeElement));
+  assert.match(dialog.className, /max-h-\[calc\(100dvh-1\.5rem\)\]/);
+  assert.match(dialog.className, /overflow-y-auto/);
+  const elements = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')];
+  for (const element of elements) element.getClientRects = () => [{ width: 1, height: 1 }];
+  elements.at(-1).focus();
+  await React.act(() => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true })));
+  assert.equal(document.activeElement, elements[0]);
+  await React.act(() => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.equal(document.activeElement, trigger);
+});
+
+test('device deep links resolve when content mounts, with hash history and focus', async t => {
+  const scrolled = [];
+  const app = await mount(t, '../src/components/devices/DevicesSection.tsx', () => {
+    window.history.replaceState(null, '', '#devices#doctor-report');
+    window.HTMLElement.prototype.scrollIntoView = function() { scrolled.push(this.id); };
+  });
+  assert.equal(app().activeSection, 'devices');
+  assert.equal(document.activeElement.id, 'doctor-report');
+  assert.ok(scrolled.includes('doctor-report'));
+  const link = document.querySelector('a[href="#devices#data-sources"]');
+  await React.act(() => link.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })));
+  assert.equal(window.location.hash, '#devices#data-sources');
+  assert.equal(document.activeElement.id, 'data-sources');
+});

@@ -1,14 +1,13 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { LOCAL_DATA_KEYS } from '@/lib/localData';
 import { detectInsights } from '@/lib/insights/patterns';
 import { convertGlucose, formatUnitLabel } from '@/utils/glucoseUtils';
 import { recordId } from '@/utils/recordId';
 import {
-  MAX_QUESTION_LENGTH, addQuestion, buildDiscussionPoints, parseQuestions, removeQuestion,
+  MAX_QUESTION_LENGTH, addQuestion, buildDiscussionPoints, removeQuestion,
   type AppointmentQuestion,
 } from '@/lib/appointment/prep';
 
@@ -16,23 +15,14 @@ interface Props { from: string; to: string; lowTreatmentCount: number }
 
 // Questions you want to ask, plus what your own records show. It prints with the report.
 export default function AppointmentPrep({ from, to, lowTreatmentCount }: Props) {
-  const { readings, notes, glucoseUnit, targetRange } = useApp();
-  const [questions, setQuestions] = useState<AppointmentQuestion[]>([]);
-  const [storageOk, setStorageOk] = useState(true);
+  const { readings, notes, glucoseUnit, targetRange, appointmentQuestions: questions, appointmentQuestionsEditable: storageOk, saveAppointmentQuestions } = useApp();
   const [draft, setDraft] = useState('');
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
-  useEffect(() => {
-    try {
-      const parsed = parseQuestions(window.localStorage.getItem(LOCAL_DATA_KEYS.appointmentQuestions));
-      if (parsed.ok) setQuestions(parsed.questions);
-      else { setStorageOk(false); setMessage({ text: 'Saved questions could not be read, so new ones are not being saved. Your stored data was left untouched.', error: true }); }
-    } catch { setStorageOk(false); }
-  }, []);
-
   const save = (next: AppointmentQuestion[]): boolean => {
-    try { window.localStorage.setItem(LOCAL_DATA_KEYS.appointmentQuestions, JSON.stringify(next)); setQuestions(next); return true; }
-    catch { setMessage({ text: 'Browser storage is unavailable, so this change was not saved.', error: true }); return false; }
+    if (saveAppointmentQuestions(next)) return true;
+    setMessage({ text: 'Browser storage is unavailable or has changed in another tab. Your question was not saved.', error: true });
+    return false;
   };
 
   const insights = useMemo(() => detectInsights(readings.filter((r) => !r.isDemo), {
@@ -65,9 +55,9 @@ export default function AppointmentPrep({ from, to, lowTreatmentCount }: Props) 
           <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-800 dark:text-slate-200">
             {questions.map((q) => (
               <li key={q.id}>
-                <span>{q.text}</span>
+                <span className="break-words">{q.text}</span>
                 <button type="button" className="ml-2 inline-flex min-h-[32px] items-center gap-1 text-xs text-slate-500 underline print:hidden dark:text-slate-400"
-                  aria-label={`Remove question: ${q.text}`} onClick={() => save(removeQuestion(questions, q.id))}>
+                  disabled={!storageOk} aria-label={`Remove question: ${q.text}`} onClick={() => save(removeQuestion(questions, q.id))}>
                   <Trash2 size={12} aria-hidden="true" /> Remove
                 </button>
               </li>
@@ -81,6 +71,7 @@ export default function AppointmentPrep({ from, to, lowTreatmentCount }: Props) 
             className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
           <button type="submit" disabled={!storageOk} className="h-10 rounded-xl bg-nest-600 px-4 text-sm font-semibold text-white hover:bg-nest-700 disabled:opacity-50">Add question</button>
         </form>
+        {!storageOk && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300 print:hidden">Saved questions are unavailable. Existing browser data has not been overwritten.</p>}
         {message && <p role={message.error ? 'alert' : 'status'} className={`text-xs print:hidden ${message.error ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-800 dark:text-emerald-300'}`}>{message.text}</p>}
       </div>
 

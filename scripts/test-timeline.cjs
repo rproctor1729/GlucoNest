@@ -150,7 +150,7 @@ test('notes travel in backups, older backups still restore, invalid notes are re
   const note = { id: 'n1', timestamp: at(7), category: 'general', content: 'Felt tired' };
   const sample = { ...note, id: 'n2', isDemo: true };
   const b = backup.createBackupV2(data, [note, sample]);
-  assert.equal(b.recordCounts.notes, 2);
+  assert.equal(b.recordCounts.notes, 1);
   assert.deepEqual(b.notes.map((n) => n.id), ['n1']);
   const parsed = backup.parseBackup(JSON.parse(JSON.stringify(b)));
   assert.deepEqual(parsed.notes.map((n) => n.id), ['n1']);

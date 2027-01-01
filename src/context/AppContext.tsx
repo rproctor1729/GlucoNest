@@ -11,8 +11,6 @@ import {
   NoteLogEntry,
   CommunityFeedback,
   MealItemSelection,
-  PatternInsight,
-  EducationalGuide,
 } from '../types';
 import {
   isActivityLogEntry,
@@ -28,11 +26,12 @@ import {
   mergeRecordsById,
   replaceDemoRecords,
 } from '../lib/localData';
+import { isQuestionList, type AppointmentQuestion } from '../lib/appointment/prep';
+import { isKitList, type KitItem } from '../lib/kit/kit';
+import { isBackupTargetRange, type BackupExtras } from '../lib/backup/backupFormat';
 import { APP_LANGUAGES, type AppLanguage } from '../lib/i18n';
-import { myDayViewFromHash, sectionFromHash, type MyDayView } from '../lib/navigation';
+import { sectionFromHash } from '../lib/navigation';
 import type { TeamMember } from '../data/teamMembers';
-import { mockPatternInsights } from '../data/mockInsights';
-import { educationalGuides } from '../data/educationalContent';
 import { recordId } from '../utils/recordId';
 import { getLatestReading } from '../utils/latestReading';
 import { mockGlucoseReadings } from '../data/mockGlucose';
@@ -71,8 +70,6 @@ interface AppContextType {
   activeSection: NavigationSection;
   setActiveSection: (sec: NavigationSection) => void;
   // Which view is open inside My Day (today, insights or the doctor report).
-  myDayView: MyDayView;
-  setMyDayView: (view: MyDayView) => void;
 
   // Preferences
   darkMode: boolean;
@@ -104,7 +101,12 @@ interface AppContextType {
   addNote: (note: Omit<NoteLogEntry, 'id' | 'isDemo'>) => boolean;
   updateNote: (id: string, fields: Partial<Pick<NoteLogEntry, 'timestamp' | 'category' | 'content'>>) => boolean;
   deleteNote: (id: string) => boolean;
-  importNotes: (notes: NoteLogEntry[]) => boolean;
+  appointmentQuestions: AppointmentQuestion[];
+  kitItems: KitItem[];
+  appointmentQuestionsEditable: boolean;
+  kitEditable: boolean;
+  saveAppointmentQuestions: (questions: AppointmentQuestion[]) => boolean;
+  saveKitItems: (items: KitItem[]) => boolean;
   importManualReadings: (readings: GlucoseReading[]) => { imported: number; skipped: number } | null;
   currentReading: GlucoseReading | null;
   addReading: (reading: GlucoseReading) => boolean;
@@ -144,16 +146,6 @@ interface AppContextType {
   removeFromMealPlate: (foodId: string) => void;
   clearMealPlate: () => void;
 
-  // Pattern Insights
-  patterns: PatternInsight[];
-  activePattern: PatternInsight;
-  setActivePatternId: (id: string) => void;
-
-  // Guides
-  guides: EducationalGuide[];
-  selectedGuide: EducationalGuide | null;
-  setSelectedGuide: (guide: EducationalGuide | null) => void;
-
   // Community Feedback
   feedbackList: CommunityFeedback[];
   submitFeedback: (feedback: Omit<CommunityFeedback, 'id' | 'submittedAt'>) => boolean;
@@ -176,7 +168,7 @@ interface AppContextType {
   // Local data safety
   localDataError: string | null;
   dismissLocalDataError: () => void;
-  importLocalDataBackup: (backup: LocalDataBackup, incomingNotes?: NoteLogEntry[]) => void;
+  importLocalDataBackup: (backup: LocalDataBackup, incomingNotes?: NoteLogEntry[], extras?: BackupExtras, restoreRange?: boolean) => void;
   /** Removes every personal record and personal setting from this browser. Returns false if storage failed. */
   deleteAllPersonalData: () => boolean;
 }
@@ -185,6 +177,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const TRACKED_COLLECTION_KEYS: readonly string[] = [
   LOCAL_DATA_KEYS.readings, LOCAL_DATA_KEYS.meals, LOCAL_DATA_KEYS.insulin,
   LOCAL_DATA_KEYS.activity, LOCAL_DATA_KEYS.feedback, LOCAL_DATA_KEYS.notes,
+  LOCAL_DATA_KEYS.appointmentQuestions, LOCAL_DATA_KEYS.kit, 'gluconest_target_range',
 ];
 
 function readPreference<T extends string>(key: string, choices: readonly T[]): T | null {
@@ -206,41 +199,24 @@ function useCollection<T>(initial: T[] | (() => T[])) {
 export function AppProvider({ children, teamMembers = [] }: { children: React.ReactNode; teamMembers?: readonly TeamMember[] }) {
   // Navigation
   const [activeSection, setActiveSectionState] = useState<NavigationSection>('home');
-  const [myDayView, setMyDayViewState] = useState<MyDayView>('today');
   const setActiveSection = useCallback((section: NavigationSection) => {
     // Old ids (insights, report) open the combined devices & insights page.
     const isDoctorReport = section === 'report';
     const isInsights = section === 'insights';
     const target: NavigationSection = (isDoctorReport || isInsights) ? 'devices' : section;
     setActiveSectionState(target);
-    setMyDayViewState('today');
     const hash = isDoctorReport ? '#devices#doctor-report' : isInsights ? '#devices#insights-overview' : `#${target}`;
     if (window.location.hash !== hash) {
       window.history.pushState(null, '', hash);
-      if (target === 'knowledge-hub') window.dispatchEvent(new Event('hashchange'));
+      if (!isDoctorReport && !isInsights) window.dispatchEvent(new window.Event('hashchange'));
     }
-    if (isDoctorReport) {
-      window.setTimeout(() => {
-        const el = document.getElementById('doctor-report');
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    } else {
+    if (!isDoctorReport && !isInsights) {
       window.scrollTo({ top: 0, behavior: 'instant' });
+    } else if (window.location.hash === hash) {
+      // The device page handles scrolling after it actually mounts, including when already open.
+      window.dispatchEvent(new window.Event('hashchange'));
     }
   }, []);
-
-  const setMyDayView = useCallback((view: MyDayView) => {
-    if (view === 'insights') {
-      setActiveSection('insights');
-      return;
-    }
-    if (view === 'report') {
-      setActiveSection('report');
-      return;
-    }
-    setMyDayViewState('today');
-    if (window.location.hash !== '#my-day') window.history.pushState(null, '', '#my-day');
-  }, [setActiveSection]);
 
   useEffect(() => {
     const restoreSection = () => {
@@ -251,13 +227,6 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
       const section = sectionFromHash(hash);
       if (section) {
         setActiveSectionState(section);
-        setMyDayViewState(myDayViewFromHash(hash));
-        if (hash === '#report' || hash.includes('doctor-report')) {
-          window.setTimeout(() => {
-            const el = document.getElementById('doctor-report');
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
-          }, 150);
-        }
       }
       else if (!window.location.hash) setActiveSectionState('home');
     };
@@ -302,18 +271,11 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
   // Active Food Library Meal Plate Builder
   const [mealPlate, setMealPlate] = useState<MealItemSelection[]>([]);
 
-  // Insights & Patterns
-  const [patterns] = useState<PatternInsight[]>(mockPatternInsights);
-  const [activePatternId, setActivePatternId] = useState('pat-01');
-
-  // Guides
-  const [guides] = useState<EducationalGuide[]>(educationalGuides);
-  const [selectedGuide, setSelectedGuide] = useState<EducationalGuide | null>(null);
-
-
   // Community Feedback
   const [feedbackList, setFeedbackList, latestFeedbackList] = useCollection<CommunityFeedback>([]);
   const [notes, setNotes, latestNotes] = useCollection<NoteLogEntry>([]);
+  const [appointmentQuestions, setAppointmentQuestions, latestQuestions] = useCollection<AppointmentQuestion>([]);
+  const [kitItems, setKitItems, latestKitItems] = useCollection<KitItem>([]);
   const [localDataError, setLocalDataError] = useState<string | null>(null);
   const blockedLocalDataKeys = useRef(new Set<string>());
   // Compare against the raw values this tab actually loaded or successfully saved.
@@ -325,6 +287,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
   // Modals
   const [isHypoModalOpen, setIsHypoModalOpen] = useState(false);
   const [isOneTapModalOpen, setIsOneTapModalOpen] = useState(false);
+  useEffect(() => { if (activeSection !== 'my-day') setIsOneTapModalOpen(false); }, [activeSection]);
   const [quickLogRequest, setQuickLogRequest] = useState<QuickLogRequest | null>(null);
   const requestQuickLog = useCallback((kind: QuickLogRequestKind, editId?: string) => setQuickLogRequest({ kind, editId }), []);
   const clearQuickLogRequest = useCallback(() => setQuickLogRequest(null), []);
@@ -380,6 +343,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
       }
 
       const storedTargetRange = window.localStorage.getItem('gluconest_target_range');
+      collectionSnapshots.current.set('gluconest_target_range', storedTargetRange);
       if (storedTargetRange) {
         try {
           const parsed: unknown = JSON.parse(storedTargetRange);
@@ -406,7 +370,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
       const loadCollection = <T,>(
         key: string,
         label: string,
-        validator: (item: unknown) => item is T,
+        validator: (value: unknown) => value is T[],
         setCollection: (value: T[]) => void
       ) => {
         const stored = window.localStorage.getItem(key);
@@ -414,7 +378,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         if (stored === null) return;
         try {
           const parsed: unknown = JSON.parse(stored);
-          if (isArrayOf(parsed, validator)) {
+          if (validator(parsed)) {
             setCollection(parsed);
           } else {
             setCollection([]);
@@ -428,41 +392,35 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         }
       };
 
-      loadCollection(LOCAL_DATA_KEYS.meals, 'meal', isMealLogEntry, (items) =>
+      loadCollection<MealLogEntry>(LOCAL_DATA_KEYS.meals, 'meal', (value): value is MealLogEntry[] => isArrayOf(value, isMealLogEntry), (items) =>
         setMeals([...items.filter((m) => !m.isDemo), ...initialMockMeals])
       );
-      loadCollection(LOCAL_DATA_KEYS.insulin, 'insulin', isInsulinLogEntry, (items) =>
+      loadCollection<InsulinLogEntry>(LOCAL_DATA_KEYS.insulin, 'insulin', (value): value is InsulinLogEntry[] => isArrayOf(value, isInsulinLogEntry), (items) =>
         setInsulinLogs([...items.filter((i) => !i.isDemo), ...initialMockInsulin])
       );
-      loadCollection(LOCAL_DATA_KEYS.activity, 'activity', isActivityLogEntry, (items) =>
+      loadCollection<ActivityLogEntry>(LOCAL_DATA_KEYS.activity, 'activity', (value): value is ActivityLogEntry[] => isArrayOf(value, isActivityLogEntry), (items) =>
         setActivityLogs([...items.filter((a) => !a.isDemo), makeDemoActivity()])
       );
       loadCollection(
         LOCAL_DATA_KEYS.readings,
         'glucose reading',
-        isManualGlucoseReading,
+        (value): value is GlucoseReading[] => isArrayOf(value, isManualGlucoseReading),
         (storedReadings) => {
           setManualReadings([...storedReadings].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)));
           if (storedReadings.length > 0) setDataSource('manual');
         }
       );
-      loadCollection(LOCAL_DATA_KEYS.feedback, 'feedback', isCommunityFeedback, setFeedbackList);
-      loadCollection(LOCAL_DATA_KEYS.notes, 'note', isNoteLogEntry, (items) =>
+      loadCollection<CommunityFeedback>(LOCAL_DATA_KEYS.feedback, 'feedback', (value): value is CommunityFeedback[] => isArrayOf(value, isCommunityFeedback), setFeedbackList);
+      loadCollection<NoteLogEntry>(LOCAL_DATA_KEYS.notes, 'note', (value): value is NoteLogEntry[] => isArrayOf(value, isNoteLogEntry), (items) =>
         setNotes([...items].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)))
       );
 
-      const hasCompletedOnboarding = window.localStorage.getItem('gluconest_onboarding_complete') === 'true';
-      const hasExistingPreferences = storedTheme !== null || storedUnit !== null ||
-        storedLanguage !== null || storedTargetRange !== null;
-      const hasExistingRecords = Object.values(LOCAL_DATA_KEYS).some(
-        (key) => window.localStorage.getItem(key) !== null
-      );
-      if (!hasCompletedOnboarding && (hasExistingPreferences || hasExistingRecords)) {
-        persistLocalValue('gluconest_onboarding_complete', true);
-        setOnboardingComplete(true);
-      } else {
-        setOnboardingComplete(hasCompletedOnboarding);
-      }
+      loadCollection(LOCAL_DATA_KEYS.appointmentQuestions, 'appointment questions', isQuestionList, setAppointmentQuestions);
+      loadCollection(LOCAL_DATA_KEYS.kit, 'kit', isKitList, setKitItems);
+
+      // Display preferences and previously saved records do not imply acceptance of
+      // the onboarding notice. Only an explicitly completed onboarding is sufficient.
+      setOnboardingComplete(window.localStorage.getItem('gluconest_onboarding_complete') === 'true');
     } catch (error) {
       console.error('Unable to read local data from this browser.', error);
       setLocalDataError(
@@ -478,7 +436,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         `Some saved ${labels} data could not be read because it was invalid. Those records were left in browser storage, but were not loaded. Export other available records before clearing browser data.`
       );
     }
-  }, [persistLocalValue, setMeals, setInsulinLogs, setActivityLogs, setManualReadings, setFeedbackList, setNotes]);
+  }, [persistLocalValue, setMeals, setInsulinLogs, setActivityLogs, setManualReadings, setFeedbackList, setNotes, setAppointmentQuestions, setKitItems]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -531,12 +489,12 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     targetRange: { low: number; high: number };
     connectDataSource: boolean;
   }) => {
-    const saved = [
-      persistLocalValue('gluconest_language', preferences.language),
-      persistLocalValue('gluconest_unit', preferences.glucoseUnit),
-      persistLocalValue('gluconest_target_range', preferences.targetRange),
-      persistLocalValue('gluconest_onboarding_complete', true),
-    ].every(Boolean);
+    if (!isBackupTargetRange(preferences.targetRange)) return false;
+    // Write acknowledgement last and only after the preceding saves succeeded.
+    const saved = persistLocalValue('gluconest_language', preferences.language) &&
+      persistLocalValue('gluconest_unit', preferences.glucoseUnit) &&
+      persistLocalValue('gluconest_target_range', preferences.targetRange) &&
+      persistLocalValue('gluconest_onboarding_complete', true);
     if (!saved) return false;
 
     setLanguageState(preferences.language);
@@ -795,16 +753,6 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     return true;
   };
 
-  // Merge notes from a backup. Existing notes with the same id are replaced.
-  const importNotes = (incoming: NoteLogEntry[]): boolean => {
-    const byId = new Map<string, NoteLogEntry>(latestNotes.current.map((n): [string, NoteLogEntry] => [n.id, n]));
-    for (const note of incoming) byId.set(note.id, { ...note, isDemo: false });
-    const updated = sortNotes([...byId.values()]);
-    if (!persistLocalValue(LOCAL_DATA_KEYS.notes, updated)) return false;
-    setNotes(updated);
-    return true;
-  };
-
   // Meal Plate management
   const addToMealPlate = (item: MealItemSelection) => {
     setMealPlate((prev) => {
@@ -868,8 +816,6 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setIsHypoModalOpen(true);
   };
 
-  const activePattern = patterns.find((pattern) => pattern.id === activePatternId) || patterns[0];
-
   // Resets only the sample content. Anything the user logged (isDemo false) is kept.
   const resetDemoData = () => {
     setDataSource('demo');
@@ -882,7 +828,18 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setActivityLogs(nextActivities);
   };
 
-  const importLocalDataBackup = (backup: LocalDataBackup, incomingNotes: NoteLogEntry[] = []) => {
+  const saveAppointmentQuestions = (next: AppointmentQuestion[]) => {
+    if (!isQuestionList(next) || !persistLocalValue(LOCAL_DATA_KEYS.appointmentQuestions, next)) return false;
+    setAppointmentQuestions(next);
+    return true;
+  };
+  const saveKitItems = (next: KitItem[]) => {
+    if (!isKitList(next) || !persistLocalValue(LOCAL_DATA_KEYS.kit, next)) return false;
+    setKitItems(next);
+    return true;
+  };
+
+  const importLocalDataBackup = (backup: LocalDataBackup, incomingNotes: NoteLogEntry[] = [], extras?: BackupExtras, restoreRange = false) => {
     const nextManualReadings = mergeRecordsById(
       latestManualReadings.current,
       backup.data.manualReadings
@@ -892,6 +849,11 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     const nextActivityLogs = mergeRecordsById(latestActivityLogs.current, backup.data.activityLogs);
     const nextFeedbackList = mergeRecordsById(latestFeedbackList.current, backup.data.feedbackList);
     const nextNotes = sortNotes(mergeRecordsById(latestNotes.current, incomingNotes));
+    const nextQuestions = extras ? mergeRecordsById(latestQuestions.current, extras.appointmentQuestions) : latestQuestions.current;
+    const nextKit = extras ? mergeRecordsById(latestKitItems.current, extras.kit) : latestKitItems.current;
+    if (extras && (!isQuestionList(nextQuestions) || !isKitList(nextKit) || !isBackupTargetRange(extras.targetRange))) {
+      throw new Error('The merged questions or kit would exceed this app’s limits, or the range is invalid. Remove unwanted items before retrying; no records were changed.');
+    }
     const nextCollections: ReadonlyArray<readonly [string, unknown]> = [
       [LOCAL_DATA_KEYS.readings, nextManualReadings],
       [LOCAL_DATA_KEYS.meals, nextMeals],
@@ -899,6 +861,9 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
       [LOCAL_DATA_KEYS.activity, nextActivityLogs],
       [LOCAL_DATA_KEYS.feedback, nextFeedbackList],
       ...(incomingNotes.length ? [[LOCAL_DATA_KEYS.notes, nextNotes] as const] : []),
+      ...(extras?.appointmentQuestions.length ? [[LOCAL_DATA_KEYS.appointmentQuestions, nextQuestions] as const] : []),
+      ...(extras?.kit.length ? [[LOCAL_DATA_KEYS.kit, nextKit] as const] : []),
+      ...(extras && restoreRange ? [['gluconest_target_range', extras.targetRange] as const] : []),
     ];
     const previousValues = new Map<string, string | null>();
     const attemptedKeys: string[] = [];
@@ -953,6 +918,9 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setActivityLogs(nextActivityLogs);
     setFeedbackList(nextFeedbackList);
     if (incomingNotes.length) setNotes(nextNotes);
+    if (extras?.appointmentQuestions.length) setAppointmentQuestions(nextQuestions);
+    if (extras?.kit.length) setKitItems(nextKit);
+    if (extras && restoreRange) setTargetRange(extras.targetRange);
     for (const [key] of nextCollections) {
       collectionSnapshots.current.set(key, writtenValues.get(key)!);
       blockedLocalDataKeys.current.delete(key);
@@ -995,11 +963,13 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setActivityLogs([makeDemoActivity()]);
     setFeedbackList([]);
     setNotes([]);
+    setAppointmentQuestions([]);
+    setKitItems([]);
     setTargetRange({ low: 70, high: 180 });
     setDataSource('demo');
     blockedLocalDataKeys.current.clear();
     setLocalDataError(null);
-    window.dispatchEvent(new Event('gluconest-reminders-updated'));
+    window.dispatchEvent(new window.Event('gluconest-reminders-updated'));
     return true;
   };
 
@@ -1009,8 +979,6 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         teamMembers,
         activeSection,
         setActiveSection,
-        myDayView,
-        setMyDayView,
         darkMode,
         setDarkMode,
         toggleDarkMode,
@@ -1033,7 +1001,12 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         addNote,
         updateNote,
         deleteNote,
-        importNotes,
+        appointmentQuestions,
+        kitItems,
+        appointmentQuestionsEditable: preferencesLoaded && !blockedLocalDataKeys.current.has(LOCAL_DATA_KEYS.appointmentQuestions),
+        kitEditable: preferencesLoaded && !blockedLocalDataKeys.current.has(LOCAL_DATA_KEYS.kit),
+        saveAppointmentQuestions,
+        saveKitItems,
         currentReading,
         addReading,
         dataSource,
@@ -1062,12 +1035,6 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         updateMealPlateItem,
         removeFromMealPlate,
         clearMealPlate,
-        patterns,
-        activePattern,
-        setActivePatternId,
-        guides,
-        selectedGuide,
-        setSelectedGuide,
         feedbackList,
         submitFeedback,
         isHypoModalOpen,

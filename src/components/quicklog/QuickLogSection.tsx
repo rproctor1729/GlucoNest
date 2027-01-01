@@ -612,7 +612,7 @@ export default function QuickLogSection() {
 
       {/* Modal Form for Meal / Insulin / Glucose / Activity */}
       {modalType && (
-        <div ref={modalRef} role="dialog" aria-modal="true" aria-label="Add or edit a record" tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn overflow-y-auto">
+        <div ref={modalRef} role="dialog" aria-modal="true" aria-label="Add or edit a record" tabIndex={-1} className="print:hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn overflow-y-auto">
           <div className="w-full max-w-md bg-white dark:bg-[var(--surface)] text-slate-900 dark:text-slate-100 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden my-auto flex flex-col">
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white capitalize">

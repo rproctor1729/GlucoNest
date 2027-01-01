@@ -11,7 +11,7 @@ require.extensions['.ts'] = (module, filename) => {
   module._compile(outputText, filename);
 };
 const load = file => require(path.join(process.cwd(), file));
-const { sectionFromHash, NAVIGATION_SECTIONS, myDayViewFromHash } = load('src/lib/navigation.ts');
+const { sectionFromHash, NAVIGATION_SECTIONS, deviceAnchorFromHash } = load('src/lib/navigation.ts');
 const { localDateTimeInputs, parseLocalDateTime } = load('src/utils/localDateTime.ts');
 const { buildReport } = load('src/utils/doctorReport.ts');
 const { summarizeToday } = load('src/utils/today.ts');
@@ -35,12 +35,16 @@ test('insights and report links resolve to unified devices section', () => {
   assert.equal(sectionFromHash('#my-day/insights'), 'devices');
   assert.equal(sectionFromHash('#my-day/report'), 'devices');
   assert.equal(sectionFromHash('#privacy'), 'privacy');
-  assert.equal(myDayViewFromHash('#insights'), 'insights');
-  assert.equal(myDayViewFromHash('#my-day/insights'), 'insights');
-  assert.equal(myDayViewFromHash('#report'), 'report');
-  assert.equal(myDayViewFromHash('#my-day/report'), 'report');
-  assert.equal(myDayViewFromHash('#my-day'), 'today');
-  assert.equal(myDayViewFromHash('#quick-log'), 'today');
+  assert.equal(deviceAnchorFromHash('#insights'), 'insights-overview');
+  assert.equal(deviceAnchorFromHash('#my-day/insights'), 'insights-overview');
+  assert.equal(deviceAnchorFromHash('#report'), 'doctor-report');
+  assert.equal(deviceAnchorFromHash('#my-day/report'), 'doctor-report');
+  assert.equal(deviceAnchorFromHash('#my-day'), null);
+  assert.equal(deviceAnchorFromHash('#quick-log'), null);
+  for (const anchor of ['doctor-report', 'data-sources', 'insights-overview']) {
+    assert.equal(sectionFromHash('#devices#' + anchor), 'devices');
+    assert.equal(deviceAnchorFromHash('#devices#' + anchor), anchor);
+  }
 });
 
 test('local entry dates preserve the Indian calendar day across UTC midnight', () => {

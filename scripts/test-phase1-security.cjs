@@ -97,7 +97,13 @@ test('encrypted export and restore safety copy are defaults; plaintext needs exp
   const original = reading('synthetic-original', 101);
   const incoming = reading('synthetic-incoming', 102);
   const empty = { manualReadings: [], meals: [], insulinLogs: [], activityLogs: [], feedbackList: [] };
-  const view = await mount(t, () => React.createElement(Privacy), storage => storage.setItem(LOCAL_DATA_KEYS.readings, JSON.stringify([original])));
+  const questions = [{ id: 'synthetic-q', text: 'Synthetic question', createdAt: '2026-01-01T00:00:00Z' }];
+  const kit = [{ id: 'synthetic-k', label: 'Synthetic item', packed: false }];
+  const view = await mount(t, () => React.createElement(Privacy), storage => {
+    storage.setItem(LOCAL_DATA_KEYS.readings, JSON.stringify([original]));
+    storage.setItem(LOCAL_DATA_KEYS.appointmentQuestions, JSON.stringify(questions));
+    storage.setItem(LOCAL_DATA_KEYS.kit, JSON.stringify(kit));
+  });
 
   const downloads = [];
   const blobs = new Map();
@@ -118,7 +124,11 @@ test('encrypted export and restore safety copy are defaults; plaintext needs exp
   assert.match(downloads[0].name, /\.encrypted\.json$/);
   const firstFile = JSON.parse(await downloads[0].blob.text());
   assert.equal(firstFile.encrypted, true);
-  assert.equal(JSON.parse(await decryptBackup(firstFile, 'test passphrase')).data.manualReadings[0].id, original.id);
+  const firstBackup = JSON.parse(await decryptBackup(firstFile, 'test passphrase'));
+  assert.equal(firstBackup.data.manualReadings[0].id, original.id);
+  assert.equal(firstBackup.schemaVersion, 3);
+  assert.deepEqual(firstBackup.extras.appointmentQuestions, questions);
+  assert.deepEqual(firstBackup.extras.kit, kit);
   assert.equal(exportSection().querySelector('input[type="password"]').value, '');
 
   await click(exportSection().querySelector('input[type="checkbox"]'));
@@ -149,6 +159,10 @@ test('encrypted export and restore safety copy are defaults; plaintext needs exp
   assert.match(downloads[2].name, /^GlucoNest-before-restore-.*\.encrypted\.json$/);
   const safety = JSON.parse(await decryptBackup(JSON.parse(await downloads[2].blob.text()), 'safety passphrase'));
   assert.deepEqual(safety.data.manualReadings.map(r => r.id), [original.id]);
+  assert.deepEqual(safety.extras.appointmentQuestions, questions);
+  assert.deepEqual(safety.extras.kit, kit);
+  assert.deepEqual(view.state().appointmentQuestions, questions);
+  assert.deepEqual(view.state().kitItems, kit);
   assert.deepEqual(view.state().manualReadings.map(r => r.id).sort(), [incoming.id, original.id].sort());
 });
 

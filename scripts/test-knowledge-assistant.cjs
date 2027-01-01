@@ -41,7 +41,7 @@ test('empty and unmatched questions are handled', () => {
   assert.equal(answerQuestion('zzzz qqqq', search).kind, 'none');
 });
 test('input is capped and results limited to five', () => {
-  const many = (q) => Array.from({ length: 20 }, (_, i) => `t${i}`);
+  const many = () => Array.from({ length: 20 }, (_, i) => `t${i}`);
   assert.equal(answerQuestion('carbs '.repeat(100), many).ids.length, 5);
 });
 test('deterministic', () => {

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { ChangeEvent, useRef, useState } from 'react';
+import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { deviceAnchorFromHash, type DeviceAnchor } from '@/lib/navigation';
 import {
   AlertCircle,
   CheckCircle2,
@@ -42,6 +43,27 @@ export default function DevicesSection() {
   const [csvError, setCsvError] = useState<string | null>(null);
   const [csvStatus, setCsvStatus] = useState<string | null>(null);
   const loading = connectionStatus === 'fetching';
+
+  useEffect(() => {
+    const navigateToAnchor = () => {
+      const anchor = deviceAnchorFromHash(window.location.hash);
+      if (!anchor) return;
+      const target = document.getElementById(anchor);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+    navigateToAnchor();
+    window.addEventListener('hashchange', navigateToAnchor);
+    return () => window.removeEventListener('hashchange', navigateToAnchor);
+  }, []);
+
+  const jump = (event: React.MouseEvent<HTMLAnchorElement>, anchor: DeviceAnchor) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    const hash = `#devices#${anchor}`;
+    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    window.dispatchEvent(new window.Event('hashchange'));
+  };
 
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -103,44 +125,35 @@ export default function DevicesSection() {
       {/* Quick Jump Bar */}
       <nav aria-label="Devices and Insights sections" className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-900/70 w-fit max-w-full text-xs">
         <a
-          href="#insights-overview"
-          onClick={(e) => {
-            e.preventDefault();
-            document.getElementById('insights-overview')?.scrollIntoView({ behavior: 'smooth' });
-          }}
+          href="#devices#insights-overview"
+          onClick={e => jump(e, 'insights-overview')}
           className="rounded-xl px-3.5 py-2 font-semibold text-slate-700 hover:text-slate-900 hover:bg-white/90 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
         >
-          📊 Glucose Insights
+          Glucose insights
         </a>
         <a
-          href="#data-sources"
-          onClick={(e) => {
-            e.preventDefault();
-            document.getElementById('data-sources')?.scrollIntoView({ behavior: 'smooth' });
-          }}
+          href="#devices#data-sources"
+          onClick={e => jump(e, 'data-sources')}
           className="rounded-xl px-3.5 py-2 font-semibold text-slate-700 hover:text-slate-900 hover:bg-white/90 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
         >
-          🔌 Data Sources &amp; Devices
+          Data sources
         </a>
         <a
-          href="#doctor-report"
-          onClick={(e) => {
-            e.preventDefault();
-            document.getElementById('doctor-report')?.scrollIntoView({ behavior: 'smooth' });
-          }}
+          href="#devices#doctor-report"
+          onClick={e => jump(e, 'doctor-report')}
           className="rounded-xl px-3.5 py-2 font-semibold text-slate-700 hover:text-slate-900 hover:bg-white/90 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
         >
-          🩺 Doctor Report
+          Doctor report
         </a>
       </nav>
 
       {/* 1. Glucose Insights */}
-      <section id="insights-overview" aria-label="Glucose Insights" className="space-y-4">
+      <section id="insights-overview" tabIndex={-1} aria-label="Glucose Insights" className="space-y-4">
         <InsightsSection />
       </section>
 
       {/* 2. Devices and Data Sources */}
-      <div id="data-sources" className="space-y-6 pt-6 border-t border-slate-200/80 dark:border-slate-800">
+      <div id="data-sources" tabIndex={-1} className="space-y-6 pt-6 border-t border-slate-200/80 dark:border-slate-800">
         <div className="flex flex-col gap-1">
           <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">Connection &amp; files</p>
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Devices &amp; Data Sources</h2>
@@ -364,7 +377,7 @@ export default function DevicesSection() {
       </div>
 
       {/* 3. Doctor Report at the bottom */}
-      <section id="doctor-report" className="space-y-5 pt-8 border-t border-slate-200/80 dark:border-slate-800" aria-label="Doctor Report">
+      <section id="doctor-report" tabIndex={-1} className="space-y-5 pt-8 border-t border-slate-200/80 dark:border-slate-800" aria-label="Doctor Report">
         <div className="flex flex-col gap-1">
           <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">Clinical summary</p>
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Doctor Report</h2>

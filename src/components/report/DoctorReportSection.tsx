@@ -81,8 +81,9 @@ export default function DoctorReportSection() {
             <button
               type="button"
               onClick={() => {
-                const el = document.getElementById('data-sources');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
+                const hash = '#devices#data-sources';
+                if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+                window.dispatchEvent(new window.Event('hashchange'));
               }}
               className="text-nest-700 dark:text-nest-300 font-semibold underline inline cursor-pointer hover:text-nest-800 dark:hover:text-nest-200"
             >

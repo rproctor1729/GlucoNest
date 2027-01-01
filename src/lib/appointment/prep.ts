@@ -20,12 +20,17 @@ export function isAppointmentQuestion(value: unknown): value is AppointmentQuest
   );
 }
 
+export function isQuestionList(value: unknown): value is AppointmentQuestion[] {
+  return Array.isArray(value) && value.length <= MAX_QUESTIONS &&
+    value.every(isAppointmentQuestion) && new Set(value.map(q => q.id)).size === value.length;
+}
+
 /** Parse stored JSON. Invalid data yields `ok: false` so the caller never overwrites it. */
 export function parseQuestions(raw: string | null): { ok: true; questions: AppointmentQuestion[] } | { ok: false } {
   if (raw === null) return { ok: true, questions: [] };
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || !parsed.every(isAppointmentQuestion) || parsed.length > MAX_QUESTIONS) return { ok: false };
+    if (!isQuestionList(parsed)) return { ok: false };
     return { ok: true, questions: parsed };
   } catch {
     return { ok: false };

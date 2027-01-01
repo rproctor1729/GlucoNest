@@ -3,7 +3,7 @@
 import React, { ChangeEvent, useRef, useState } from 'react';
 import { AlertCircle, Download, HardDrive, Lock, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { createBackupV2, parseBackup, type ParsedBackup } from '@/lib/backup/backupFormat';
+import { createBackupV3, parseBackup, type ParsedBackup } from '@/lib/backup/backupFormat';
 import {
   decryptBackup,
   encryptBackup,
@@ -25,7 +25,9 @@ const notice = (tone: 'error' | 'ok' | 'warn') =>
       : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-100'}`;
 
 function download(name: string, contents: string) {
-  const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
+  const blob = new Blob([contents], { type: 'application/json' });
+  if (blob.size > MAX_BACKUP_BYTES) throw new Error('This backup exceeds the 10 MB import limit. No file was downloaded. Keep your existing browser data unchanged; a larger-backup option is needed.');
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
@@ -43,7 +45,7 @@ interface Pending {
 export default function PrivacyDataSection() {
   const {
     manualReadings, meals, insulinLogs, activityLogs, feedbackList,
-    notes, importLocalDataBackup, deleteAllPersonalData, localDataError,
+    notes, appointmentQuestions, kitItems, targetRange, importLocalDataBackup, deleteAllPersonalData, localDataError,
   } = useApp();
 
   const [encrypt, setEncrypt] = useState(true);
@@ -58,6 +60,7 @@ export default function PrivacyDataSection() {
   const [safetyCopy, setSafetyCopy] = useState(true);
   const [safetyPassword, setSafetyPassword] = useState('');
   const [confirmText, setConfirmText] = useState('');
+  const [restoreRange, setRestoreRange] = useState(false);
   const selection = useRef(0);
 
   const personal = {
@@ -72,13 +75,14 @@ export default function PrivacyDataSection() {
     activity: activityLogs.filter((a) => a.isDemo).length,
   };
   const noteCount = notes.filter((n) => !n.isDemo).length;
-  const personalTotal = personal.readings + personal.meals + personal.insulin + personal.activity + noteCount + feedbackList.length;
+  const personalTotal = personal.readings + personal.meals + personal.insulin + personal.activity + noteCount + feedbackList.length + appointmentQuestions.length + kitItems.length;
+  const needsSafetyCopy = personalTotal > 0 || targetRange.low !== 70 || targetRange.high !== 180;
   const sampleTotal = sample.meals + sample.insulin + sample.activity;
 
   const reset = () => { setError(null); setStatus(null); };
 
   const buildBackupText = () => JSON.stringify(
-    createBackupV2({ manualReadings, meals, insulinLogs, activityLogs, feedbackList }, notes), null, 2
+    createBackupV3({ manualReadings, meals, insulinLogs, activityLogs, feedbackList }, notes, { appointmentQuestions, kit: kitItems, targetRange })
   );
 
   const writeBackup = async (prefix: string, protection: { password: string } | { plaintextConfirmed: true }) => {
@@ -96,7 +100,6 @@ export default function PrivacyDataSection() {
     if (busy) return;
     reset();
     if (!encrypt && !plaintextConfirmed) { setError('Confirm that you want an unencrypted backup.'); return; }
-    if (personalTotal === 0) { setError('There are no personal records to export yet. Sample data is never included in backups.'); return; }
     setBusy(true);
     try {
       await writeBackup('GlucoNest-backup', encrypt ? { password } : { plaintextConfirmed: true });
@@ -119,6 +122,7 @@ export default function PrivacyDataSection() {
       { manualReadings, meals, insulinLogs, activityLogs }, parsed.backup.data
     );
     const noteResult = removeDuplicateNotes(notes, parsed.notes);
+    setRestoreRange(false);
     setPending({
       parsed,
       data: { ...parsed.backup, data },
@@ -168,16 +172,16 @@ export default function PrivacyDataSection() {
   const handleRestore = async () => {
     if (!pending || busy) return;
     reset();
-    if (safetyCopy && personalTotal > 0 && safetyPassword.length < MIN_PASSWORD_LENGTH) {
+    if (safetyCopy && needsSafetyCopy && safetyPassword.length < MIN_PASSWORD_LENGTH) {
       setError(`Enter a safety-copy password of at least ${MIN_PASSWORD_LENGTH} characters, or explicitly skip the safety copy.`);
       return;
     }
     setBusy(true);
     try {
       // Protect against accidental loss: save what is here now before merging.
-      if (safetyCopy && personalTotal > 0) await writeBackup('GlucoNest-before-restore', { password: safetyPassword });
-      importLocalDataBackup(pending.data, pending.notes);
-      const added = Object.values(pending.data.data).reduce((n, list) => n + list.length, 0) + pending.notes.length;
+      if (safetyCopy && needsSafetyCopy) await writeBackup('GlucoNest-before-restore', { password: safetyPassword });
+      importLocalDataBackup(pending.data, pending.notes, pending.parsed.extras, restoreRange);
+      const added = Object.values(pending.data.data).reduce((n, list) => n + list.length, 0) + pending.notes.length + (pending.parsed.extras?.appointmentQuestions.length ?? 0) + (pending.parsed.extras?.kit.length ?? 0);
       setStatus(`Restore complete: ${added} record${added === 1 ? '' : 's'} merged, ${pending.duplicates.total} duplicate${pending.duplicates.total === 1 ? '' : 's'} skipped. Existing records not in the file were kept.`);
       setPending(null);
     } catch (e) {
@@ -198,7 +202,7 @@ export default function PrivacyDataSection() {
     }
   };
 
-  const pendingCount = pending ? Object.values(pending.data.data).reduce((n, list) => n + list.length, 0) + pending.notes.length : 0;
+  const pendingCount = pending ? Object.values(pending.data.data).reduce((n, list) => n + list.length, 0) + pending.notes.length + (pending.parsed.extras?.appointmentQuestions.length ?? 0) + (pending.parsed.extras?.kit.length ?? 0) : 0;
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -212,8 +216,8 @@ export default function PrivacyDataSection() {
             </p>
           </div>
         </div>
-        <dl className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
-          {([['Glucose readings', personal.readings], ['Meals', personal.meals], ['Insulin entries', personal.insulin], ['Activities', personal.activity], ['Notes', noteCount], ['Feedback', feedbackList.length]] as const).map(([label, count]) => (
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          {([['Glucose readings', personal.readings], ['Meals', personal.meals], ['Insulin entries', personal.insulin], ['Activities', personal.activity], ['Notes', noteCount], ['Feedback', feedbackList.length], ['Appointment questions', appointmentQuestions.length], ['Kit items', kitItems.length]] as const).map(([label, count]) => (
             <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/70">
               <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
               <dd className="text-lg font-semibold text-slate-900 dark:text-white">{count}</dd>
@@ -233,7 +237,7 @@ export default function PrivacyDataSection() {
           <Download className="w-5 h-5 mt-0.5 text-nest-700 dark:text-nest-300" aria-hidden="true" />
           <div>
             <h2 id="export-heading" className="font-semibold text-slate-900 dark:text-white">Export a backup</h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Download your personal records as a file you control. Appointment questions and My Kit items are not included in this backup format yet.</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Backups include your saved logs, notes, feedback, appointment questions, kit and glucose range. Notification schedules and display preferences stay on this device; Nightscout credentials and fetched readings are never included.</p>
           </div>
         </div>
         <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -293,14 +297,20 @@ export default function PrivacyDataSection() {
         {pending && (
           <div className={`${notice('warn')} space-y-3`}>
             <p>
-              Backup format {pending.parsed.sourceVersion}, created {new Date(pending.parsed.backup.exportedAt).toLocaleString()}. {pendingCount} new record{pendingCount === 1 ? '' : 's'} will be merged
-              ({pending.data.data.manualReadings.length} readings, {pending.data.data.meals.length} meals, {pending.data.data.insulinLogs.length} insulin, {pending.data.data.activityLogs.length} activities, {pending.notes.length} notes).
+              Backup format {pending.parsed.sourceVersion}, created {new Date(pending.parsed.backup.exportedAt).toLocaleString()}. {pendingCount} record{pendingCount === 1 ? '' : 's'} will be merged
+              ({pending.data.data.manualReadings.length} readings, {pending.data.data.meals.length} meals, {pending.data.data.insulinLogs.length} insulin, {pending.data.data.activityLogs.length} activities, {pending.notes.length} notes, {pending.parsed.extras?.appointmentQuestions.length ?? 0} questions, {pending.parsed.extras?.kit.length ?? 0} kit items).
               {pending.duplicates.total > 0 && ` ${pending.duplicates.total} duplicate${pending.duplicates.total === 1 ? '' : 's'} already on this device will be skipped.`}
             </p>
+            {pending.parsed.extras && (
+              <label className="flex items-start gap-2 text-xs">
+                <input type="checkbox" checked={restoreRange} disabled={busy} onChange={e => setRestoreRange(e.target.checked)} />
+                <span>Also restore saved glucose range ({pending.parsed.extras.targetRange.low}–{pending.parsed.extras.targetRange.high} mg/dL). Leave unchecked to keep the range on this device.</span>
+              </label>
+            )}
             {pending.parsed.warnings.length > 0 && (
               <ul className="list-disc pl-4 space-y-1">{pending.parsed.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
             )}
-            {personalTotal > 0 && (
+            {needsSafetyCopy && (
               <div className="space-y-2">
                 <label className="flex items-center gap-2 font-medium">
                   <input type="checkbox" disabled={busy} checked={safetyCopy} onChange={(e) => { setSafetyCopy(e.target.checked); setSafetyPassword(''); }} />
@@ -316,7 +326,7 @@ export default function PrivacyDataSection() {
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void handleRestore()} disabled={busy || (safetyCopy && personalTotal > 0 && safetyPassword.length < MIN_PASSWORD_LENGTH)} className="h-9 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold">Confirm restore</button>
+              <button type="button" onClick={() => void handleRestore()} disabled={busy || (safetyCopy && needsSafetyCopy && safetyPassword.length < MIN_PASSWORD_LENGTH)} className="h-9 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold">Confirm restore</button>
               <button type="button" onClick={() => { setPending(null); setSafetyPassword(''); }} disabled={busy} className="h-9 px-3 rounded-xl border border-amber-300 dark:border-amber-800 text-xs font-semibold">Cancel</button>
             </div>
           </div>
