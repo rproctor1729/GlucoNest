@@ -11,7 +11,7 @@ export default function LegalSection() {
     <div className="mx-auto max-w-4xl space-y-5 animate-fadeIn">
       <header className="space-y-1">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Privacy, terms &amp; contact</h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Plain-language information for this browser-based prototype.</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">Plain-language information for this browser-based prototype.</p>
       </header>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[var(--surface)]">

@@ -1,6 +1,6 @@
-# Saathweft
+# GlucoNest
 
-Saathweft is a browser-based Type-1 diabetes companion prototype. It is an educational and self-tracking tool, not a medical device, alarm, or substitute for clinical care.
+GlucoNest is a browser-based Type-1 diabetes companion prototype. It is an educational and self-tracking tool, not a medical device, alarm, or substitute for clinical care.
 
 ## Local development
 
@@ -18,7 +18,7 @@ The optional feedback email is public browser configuration; do not put secrets 
 - `npm test`
 - `npm run build`
 
-The GitHub Actions workflow runs the same checks for pull requests and pushes to the main branch. It also builds and smoke-tests the Cloudflare static asset output without deploying, and runs desktop and mobile Chromium tests for the main recording, backup, navigation and safety flows. See the [release test plan](docs/RELEASE_TEST_PLAN.md) for browser setup and manual QA.
+The GitHub Actions workflow runs the same checks for pull requests and pushes to the main branch. It also builds and smoke-tests the Cloudflare static asset output without deploying, and runs desktop and mobile Chromium, desktop Firefox, and mobile WebKit tests for the main recording, backup, navigation and safety flows. See the [release test plan](docs/RELEASE_TEST_PLAN.md) and [production release checklist](docs/PRODUCTION_RELEASE_CHECKLIST.md) for browser setup, manual QA, sign-off and rollback readiness.
 
 ## Personal data tools
 
@@ -45,9 +45,9 @@ Offline mode is not a real-time glucose monitor. Emergency response should use t
 
 ## Interface and navigation
 
-The root page introduces Saathweft; the daily workspace starts at `/#my-day`. Each tool has a shareable section hash, including `/#quick-log`, `/#food-library`, `/#insights`, and `/#devices`. Browser back/forward restores the selected section. The T1D Knowledge Hub at `/#knowledge-hub` includes searchable lessons and practical guides with shareable topic, category and guide links. The former `/#learn-community` address opens the Hub.
+The root page introduces GlucoNest; the daily workspace starts at `/#my-day`. Each tool has a shareable section hash, including `/#quick-log`, `/#food-library`, `/#insights`, and `/#devices`. Browser back/forward restores the selected section. The T1D Knowledge Hub at `/#knowledge-hub` includes searchable lessons and practical guides with shareable topic, category and guide links. The former `/#learn-community` address opens the Hub.
 
-The responsive workspace uses persistent desktop navigation and mobile quick navigation. Tool bundles load on demand. The T1D Knowledge Hub at `/#knowledge-hub` includes searchable lessons and practical guides with shareable topic, category and guide links. The former `/#learn-community` address opens the Hub. Dialogs support keyboard focus containment and restore focus to their trigger; dismissible dialogs support Escape. Reduced-motion preferences are respected.
+The responsive workspace uses persistent desktop navigation and mobile quick navigation. Tool bundles load on demand. Dialogs support keyboard focus containment and restore focus to their trigger; dismissible dialogs support Escape. Reduced-motion preferences are respected.
 
 Photography is bundled locally under `public/images`; source references are in `public/images/SOURCES.md`. No remote photo requests are needed at runtime. The home carousel uses real diabetes-care photography. Actual glucose readings and their freshness appear in My Day.
 

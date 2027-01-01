@@ -240,7 +240,7 @@ export default function DashboardSection() {
                     const data = payload[0].payload;
                     if (data.displayValue === null || data.displayValue === undefined) return null;
                     return (
-                      <div className="bg-slate-900 dark:bg-slate-800 text-white p-3 rounded-xl shadow-xl text-xs space-y-1 border border-slate-700">
+                      <div role="status" aria-live="polite" aria-atomic="true" className="bg-slate-900 dark:bg-slate-800 text-white p-3 rounded-xl shadow-xl text-xs space-y-1 border border-slate-700">
                         <div className="font-mono text-slate-400">{data.timeLabel}</div>
                         <div className="text-base font-bold font-mono">
                           {data.displayValue} {formatUnitLabel(glucoseUnit)}
@@ -361,7 +361,7 @@ export default function DashboardSection() {
           </summary>
           <div className="mt-3 max-h-64 overflow-auto">
             <table className="w-full text-left text-[11px]">
-              <caption className="sr-only">Glucose readings shown in the continuous glucose chart</caption>
+              <caption className="sr-only">Glucose readings shown in the chart</caption>
               <thead className="sticky top-0 bg-white text-slate-500 dark:bg-[var(--surface)] dark:text-slate-400">
                 <tr>
                   <th scope="col" className="p-2">Time</th>
@@ -370,7 +370,7 @@ export default function DashboardSection() {
                 </tr>
               </thead>
               <tbody>
-                {chartData.map((reading, index) => (
+                {chartData.slice(visibleWindow.startIndex, visibleWindow.endIndex + 1).map((reading, index) => (
                   <tr key={`${reading.timestamp}-${index}`} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="p-2 font-mono">{reading.chartTime}</td>
                     <td className="p-2 font-mono">{reading.displayValue}</td>

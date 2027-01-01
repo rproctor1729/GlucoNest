@@ -41,6 +41,7 @@
 .media { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 14px; background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface-muted)); color: var(--accent); }
 .chip { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 10px; border-radius: 9999px; background: var(--surface-muted); color: var(--muted); font-size: .75rem; font-weight: 600; }
 .demoChip { background: color-mix(in srgb, #b45309 16%, var(--surface)); color: #92400e; }
+:global(.dark) .demoChip { color: #fcd49a; }
 .cardTitle { font: 600 1.02rem/1.35 var(--font-body), sans-serif; color: var(--foreground); }
 .meta { font-size: .85rem; color: var(--muted); }
 .description { font-size: .9rem; color: var(--foreground); line-height: 1.55; }
