@@ -15,7 +15,8 @@
     "build:worker": "node scripts/build-worker.mjs",
     "check:worker": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "preview:worker": "wrangler dev",
-    "smoke:worker": "node scripts/smoke-worker.mjs"
+    "smoke:worker": "node scripts/smoke-worker.mjs",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",
@@ -25,14 +26,16 @@
     "recharts": "^2.15.1"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "3.3.7",
+    "@playwright/test": "1.66.1",
     "@types/node": "^22.13.1",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "autoprefixer": "^10.4.20",
     "axe-core": "^4.14.0",
-    "eslint": "^8.57.0",
-    "eslint-config-next": "^15.5.28",
-    "jsdom": "^26.1.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.5.31",
+    "jsdom": "31.3.0",
     "postcss": "^8.5.1",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.3",
@@ -43,5 +46,8 @@
     "miniflare": {
       "ws": "8.23.4"
     }
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
   }
 }

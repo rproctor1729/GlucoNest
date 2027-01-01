@@ -30,3 +30,7 @@ Thumbs.db
 
 # Cloudflare local preview and dry-run output
 .wrangler/
+
+# Browser-test output (may contain synthetic test records)
+/test-results/
+/playwright-report/

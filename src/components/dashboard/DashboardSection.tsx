@@ -141,9 +141,9 @@ export default function DashboardSection() {
       <DashboardGreeting />
       <section className={styles.overview + ' bg-white dark:bg-[var(--surface)] border-slate-200 dark:border-slate-800'} aria-label="Glucose overview">
         <div className={styles.sourceBar}>
-          <div className={styles.sourceIdentity}><span className={styles.sourceIcon + ' bg-nest-50 text-nest-700 dark:bg-nest-950 dark:text-nest-300'}><Database size={18} /></span><div><span className={styles.sourceLabel + (dataSource === 'demo' ? ' text-amber-800 dark:text-amber-300' : ' text-nest-700 dark:text-nest-300')}>{dataSource === 'demo' ? 'EXPLORING SAMPLE DATA' : isNightscoutConnected ? 'NIGHTSCOUT · READ ONLY' : 'YOUR MANUAL READINGS'}</span><p className="text-slate-500 dark:text-slate-400">{dataSource === 'demo' ? 'A preview of your day. Personal logs stay separate.' : isNightscoutConnected ? 'Last fetched: ' + (lastSuccessfulFetch ? new Date(lastSuccessfulFetch).toLocaleString() : 'Not yet') : 'Your own readings, recorded in this browser.'}</p></div></div>
+          <div className={styles.sourceIdentity}><span className={styles.sourceIcon + ' bg-nest-50 text-nest-700 dark:bg-nest-950 dark:text-nest-300'}><Database size={18} /></span><div><span className={styles.sourceLabel + (dataSource === 'demo' ? ' text-amber-800 dark:text-amber-300' : ' text-nest-700 dark:text-nest-300')}>{dataSource === 'demo' ? 'EXPLORING SAMPLE DATA' : isNightscoutConnected ? 'NIGHTSCOUT · READ ONLY' : 'YOUR MANUAL READINGS'}</span><p className="text-slate-600 dark:text-slate-400">{dataSource === 'demo' ? 'A preview of your day. Personal logs stay separate.' : isNightscoutConnected ? 'Last fetched: ' + (lastSuccessfulFetch ? new Date(lastSuccessfulFetch).toLocaleString() : 'Not yet') : 'Your own readings, recorded in this browser.'}</p></div></div>
           <div className={styles.sourceActions}>
-            {dataSource === 'demo' && <button type="button" className={styles.quietButton + ' text-slate-500 dark:text-slate-400'} aria-label="Reset sample" onClick={resetDemoData}><RotateCcw size={14} /><span>Reset sample</span></button>}
+            {dataSource === 'demo' && <button type="button" className={styles.quietButton + ' text-slate-600 dark:text-slate-400'} aria-label="Reset sample" onClick={resetDemoData}><RotateCcw size={14} /><span>Reset sample</span></button>}
             {isNightscoutConnected && <button type="button" className={styles.quietButton + ' text-slate-600 dark:text-slate-300'} aria-label="Refresh Nightscout readings" onClick={() => void refreshNightscout()} disabled={connectionStatus === 'fetching'}><RefreshCw size={14} /><span>{connectionStatus === 'fetching' ? 'Refreshing…' : 'Refresh'}</span></button>}
             <button type="button" className={styles.quietButton + ' text-slate-600 dark:text-slate-300'} aria-label="Quick add" onClick={() => setIsOneTapModalOpen(true)}><Plus size={14} /><span>Quick add</span></button>
             <button type="button" className={styles.dataButton + ' text-nest-800 bg-nest-100 hover:bg-nest-200 dark:text-nest-200 dark:bg-nest-900 dark:hover:bg-nest-800'} onClick={() => setActiveSection('devices')}><span>{dataSource === 'demo' ? 'Connect your data' : 'Manage data source'}</span><ArrowUpRight size={16} /></button>
@@ -167,17 +167,17 @@ export default function DashboardSection() {
             <div className={styles.rangePanel}>
               <div className={styles.rangeHeading}><h2>Reading details</h2></div>
               <dl className="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Recorded</dt><dd className="font-medium text-slate-900 dark:text-white">{latestReadingTime}</dd></div>
-                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Data source</dt><dd className="font-medium text-slate-900 dark:text-white">{sourceName}</dd></div>
-                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Freshness</dt><dd className="font-medium text-slate-900 dark:text-white">{dataSource === 'demo' ? 'Sample data' : freshness.label}</dd></div>
-                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Trend</dt><dd className="font-medium text-slate-900 dark:text-white">{trend ? `${trend.symbol} ${trend.text}` : 'Not provided by this source'}</dd></div>
-                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Your target range</dt><dd className="font-medium text-slate-900 dark:text-white">{targetLow}–{targetHigh} {formatUnitLabel(glucoseUnit)}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">Recorded</dt><dd className="font-medium text-slate-900 dark:text-white">{latestReadingTime}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">Data source</dt><dd className="font-medium text-slate-900 dark:text-white">{sourceName}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">Freshness</dt><dd className="font-medium text-slate-900 dark:text-white">{dataSource === 'demo' ? 'Sample data' : freshness.label}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">Trend</dt><dd className="font-medium text-slate-900 dark:text-white">{trend ? `${trend.symbol} ${trend.text}` : 'Not provided by this source'}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">Your target range</dt><dd className="font-medium text-slate-900 dark:text-white">{targetLow}–{targetHigh} {formatUnitLabel(glucoseUnit)}</dd></div>
               </dl>
               {readingIsStale && <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">This is an old reading and not your current glucose. Check your meter or CGM.</p>}
             </div>
           </div>
 
-        </> : <div className={styles.emptyState}><span className={styles.emptyIcon + ' text-nest-600 bg-nest-50 dark:text-nest-300 dark:bg-nest-950'}><Activity size={38} strokeWidth={1.3} /></span><h2>No glucose readings available</h2><p className="text-slate-500 dark:text-slate-400">{isNightscoutConnected ? 'The connected instance returned no valid readings. Refresh above to try again.' : 'Add a reading in Quick Log, or use the data connection above to import your readings.'} Sample readings are kept separate from your own data.</p><button type="button" className="button-primary" onClick={() => setActiveSection('quick-log')}>Open Quick Log <ArrowUpRight size={16} /></button></div>}
+        </> : <div className={styles.emptyState}><span className={styles.emptyIcon + ' text-nest-600 bg-nest-50 dark:text-nest-300 dark:bg-nest-950'}><Activity size={38} strokeWidth={1.3} /></span><h2>No glucose readings available</h2><p className="text-slate-600 dark:text-slate-400">{isNightscoutConnected ? 'The connected instance returned no valid readings. Refresh above to try again.' : 'Add a reading in Quick Log, or use the data connection above to import your readings.'} Sample readings are kept separate from your own data.</p><button type="button" className="button-primary" onClick={() => setActiveSection('quick-log')}>Open Quick Log <ArrowUpRight size={16} /></button></div>}
       </section>
       <PeriodStatsPanel />
       {currentReading && <div className={`${styles.chartPanel} border-slate-100 dark:border-slate-800`}>
@@ -186,7 +186,7 @@ export default function DashboardSection() {
             <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
               {isNightscoutConnected ? 'Nightscout glucose history' : dataSource === 'manual' ? 'Manual glucose history' : 'Glucose through the day'}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Target: {targetLow}–{targetHigh} {formatUnitLabel(glucoseUnit)}
               {dataSource === 'demo' ? ' · Sample readings' : isNightscoutConnected ? ' · Read-only data' : ' · Quick Log readings'}
             </p>
@@ -211,7 +211,7 @@ export default function DashboardSection() {
         </div>
 
         <div className={styles.curveToolbar}>
-          <div className={styles.periodStats} aria-label="Selected period summary">{periodSummary && [{label:'Mean',value:periodSummary.average},{label:'Lowest',value:periodSummary.minimum},{label:'Highest',value:periodSummary.maximum}].map(stat => <span key={stat.label}><small className="text-slate-500 dark:text-slate-400">{stat.label}</small><strong>{convertGlucose(stat.value,glucoseUnit)}</strong></span>)}<small className="text-slate-600 dark:text-slate-400">{formatUnitLabel(glucoseUnit)} · {chartWindow ? 'Zoomed selection' : timeRange + ' summary'}</small></div>
+          <div className={styles.periodStats} aria-label="Selected period summary">{periodSummary && [{label:'Mean',value:periodSummary.average},{label:'Lowest',value:periodSummary.minimum},{label:'Highest',value:periodSummary.maximum}].map(stat => <span key={stat.label}><small className="text-slate-600 dark:text-slate-400">{stat.label}</small><strong>{convertGlucose(stat.value,glucoseUnit)}</strong></span>)}<small className="text-slate-600 dark:text-slate-400">{formatUnitLabel(glucoseUnit)} · {chartWindow ? 'Zoomed selection' : timeRange + ' summary'}</small></div>
           <button type="button" className={styles.targetToggle + ' text-nest-700 dark:text-nest-300'} aria-pressed={showTargetBand} onClick={() => setShowTargetBand(value => !value)}><span style={{backgroundColor:showTargetBand ? '#83a775' : '#94a3b8'}} />Target band {showTargetBand ? 'on' : 'off'}</button>
         </div>
         <div id="glucose-chart-description" className="sr-only">
@@ -317,8 +317,8 @@ export default function DashboardSection() {
           </ResponsiveContainer>
         </div>
 
-        <p className={styles.navigatorHint + ' text-slate-500 dark:text-slate-400'}>Hover or use the arrow keys to inspect readings. Drag the navigator handles to zoom within this period.</p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        <p className={styles.navigatorHint + ' text-slate-600 dark:text-slate-400'}>Hover or use the arrow keys to inspect readings. Drag the navigator handles to zoom within this period.</p>
+        <p className="text-[11px] text-slate-600 dark:text-slate-400">
           {linePlan.mode === 'points'
             ? 'Readings here are spread out, so each one is shown as a dot and nothing is drawn between them.'
             : 'Where the line stops, no readings were recorded. GlucoNest does not draw across those gaps.'}
@@ -346,11 +346,11 @@ export default function DashboardSection() {
             </ul>
             {selectedEvent && (
               <div role="region" aria-label="Selected event details" className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
-                <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{selectedEvent.kindLabel} · {new Date(selectedEvent.timestamp).toLocaleString()}</p>
+                <p className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">{selectedEvent.kindLabel} · {new Date(selectedEvent.timestamp).toLocaleString()}</p>
                 <p className="mt-0.5 font-semibold text-slate-900 dark:text-white">{selectedEvent.title}</p>
                 <p className="mt-1 text-slate-700 dark:text-slate-300">{selectedEvent.detail}</p>
                 <button type="button" className="mt-2 min-h-[40px] text-xs font-semibold text-nest-700 underline dark:text-nest-300" onClick={() => setTimelineFocus({ eventId: selectedEvent.id, date: localDateKey(selectedEvent.time), nonce: Date.now() })}>Show in timeline</button>
-                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">M meal, I insulin entry, A activity, L low treatment. Entries are what you recorded; other factors may also affect glucose.</p>
+                <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-400">M meal, I insulin entry, A activity, L low treatment. Entries are what you recorded; other factors may also affect glucose.</p>
               </div>
             )}
           </div>
@@ -382,7 +382,7 @@ export default function DashboardSection() {
           </div>
         </details>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-3 text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded bg-emerald-500/20 border border-emerald-500/40" />
@@ -406,7 +406,7 @@ export default function DashboardSection() {
           <summary className="cursor-pointer text-sm font-semibold text-nest-700 dark:text-nest-300">
             Time-of-day profile
           </summary>
-          <p className="mt-1 text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-slate-600 dark:text-slate-400">
             How your glucose usually looks at each time of day, using all loaded readings.
           </p>
           {profileOpen && (profileReady ? (
@@ -414,7 +414,7 @@ export default function DashboardSection() {
               <ReportGlucoseProfile readings={readings} unit={glucoseUnit} targetRange={targetRange} />
             </div>
           ) : (
-            <p className="mt-3 text-slate-500 dark:text-slate-400">
+            <p className="mt-3 text-slate-600 dark:text-slate-400">
               Not enough readings yet. This profile needs at least five readings in most half-hour slots across the day.
             </p>
           ))}
