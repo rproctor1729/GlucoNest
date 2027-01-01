@@ -49,6 +49,17 @@ test('home, My Day, emergency boundary, keyboard dialogs and doctor-report navig
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
+  // WebKit can update dark backgrounds before inherited foreground colors.
+  // Wait for the actual heading, chart stats and visible navigation icon to
+  // resolve the new foreground; a persistent contrast defect still fails.
+  const darkForeground = 'rgb(239, 241, 237)';
+  await expect(page.locator('.brand-button > span')).toHaveCSS('color', darkForeground);
+  await expect(page.getByRole('heading', { name: 'Reading details', exact: true })).toHaveCSS('color', darkForeground);
+  const stats = page.locator('[class*="periodStats"] strong');
+  await expect(stats).toHaveCount(3);
+  for (const stat of await stats.all()) await expect(stat).toHaveCSS('color', darkForeground);
+  const menu = page.getByRole('button', { name: 'Open navigation', exact: true });
+  if (await menu.isVisible()) await expect(menu.locator('svg')).toHaveCSS('stroke', darkForeground);
   await noHorizontalOverflow(page);
   await assertAccessibility(page);
 
