@@ -27,3 +27,6 @@ Thumbs.db
 .idea/
 .next-dev/
 .next-preview/
+
+# Cloudflare local preview and dry-run output
+.wrangler/
