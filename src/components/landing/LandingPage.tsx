@@ -154,7 +154,7 @@ export default function LandingPage({ onEnter }: LandingPageProps) {
       </section>
 
       <p className="mx-auto max-w-2xl pb-4 text-center font-sans text-xs leading-relaxed text-ink/60 dark:text-cream/60">
-        GlucoNest is a logging and learning tool. It is not a medical device and does not give dosing advice. In a low, use Hypo SOS and follow the Rule of 15.
+        GlucoNest is a logging and learning tool. It is not a medical device and does not give dosing advice. Follow your personal care plan. For an emergency, contact local emergency services.
       </p>
     </div>
   );

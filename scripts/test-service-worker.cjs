@@ -58,9 +58,9 @@ test('missing offline assets return a network error response', async () => {
 });
 
 test('activation only removes obsolete GlucoNest shell caches', async () => {
-  const runtime = worker({ network: async () => new Response('ok'), keys: ['gluconest-shell-v1', 'gluconest-shell-v2', 'gluconest-shell-v3', 'unrelated-app'] });
+  const runtime = worker({ network: async () => new Response('ok'), keys: ['gluconest-shell-v1', 'gluconest-shell-v2', 'gluconest-shell-v3', 'gluconest-shell-v4', 'unrelated-app'] });
   let pending;
   runtime.handlers.activate({ waitUntil: promise => { pending = promise; } });
   await pending;
-  assert.deepEqual(runtime.deleted, ['gluconest-shell-v1', 'gluconest-shell-v2']);
+  assert.deepEqual(runtime.deleted, ['gluconest-shell-v1', 'gluconest-shell-v2', 'gluconest-shell-v3']);
 });

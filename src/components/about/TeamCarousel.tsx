@@ -45,6 +45,7 @@ export default function TeamCarousel({ members, onExplore }: {
 }) {
   const count = members.length;
   const [active, setActive] = useState(0);
+  const [failedPhotos, setFailedPhotos] = useState<Set<string>>(() => new Set());
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [resting, setResting] = useState(false);
@@ -145,6 +146,7 @@ export default function TeamCarousel({ members, onExplore }: {
           const hidden = depth > 2;
           const isCentre = offset === 0;
           const initial = Array.from(member.firstName.trim())[0];
+          const photo = member.photo;
           const style = {
             '--d': offset,
             '--abs': depth,
@@ -166,9 +168,10 @@ export default function TeamCarousel({ members, onExplore }: {
               inert={hidden}
             >
               <div className={styles.portrait}>
-                {member.photo
-                  ? <Image src={member.photo} fill sizes="(max-width: 719px) 72vw, 310px"
-                      alt={isCentre ? `Portrait of ${member.firstName}` : ''} draggable={false} />
+                {photo && !failedPhotos.has(photo)
+                  ? <Image src={photo} fill sizes="(max-width: 719px) 72vw, 310px"
+                      alt={isCentre ? `Portrait of ${member.firstName}` : ''} draggable={false}
+                      onError={() => setFailedPhotos(previous => new Set(previous).add(photo))} />
                   : <span className={styles.monogram} aria-hidden="true">{initial}</span>}
                 <span className={styles.shade} aria-hidden="true" />
               </div>

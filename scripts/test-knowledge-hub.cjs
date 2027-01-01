@@ -82,6 +82,7 @@ test('reader navigation, guides, activities and clinical review boundary work th
   global.HTMLElement = window.HTMLElement;
   global.IS_REACT_ACT_ENVIRONMENT = true;
   window.scrollTo = () => {};
+  window.matchMedia = () => ({ matches: false });
   const root = require('react-dom/client').createRoot(document.querySelector('main'));
   const Hub = require('../src/components/knowledge/KnowledgeHub.tsx').default;
   const Reader = require('../src/components/knowledge/TopicReader.tsx').default;
@@ -103,7 +104,8 @@ test('reader navigation, guides, activities and clinical review boundary work th
     const result = await window.axe.run(document, { rules: { 'color-contrast': { enabled: false } } });
     assert.deepEqual(Array.from(result.violations, v => v.id), []);
   };
-  await React.act(async () => root.render(React.createElement(Hub)));
+  const { AppProvider } = require('../src/context/AppContext.tsx');
+  await React.act(async () => root.render(React.createElement(AppProvider, null, React.createElement(Hub))));
   assert.match(document.querySelector('h1').textContent, /Beyond the Numbers/);
   await audit();
   for (const topic of topics) {

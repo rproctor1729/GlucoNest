@@ -20,7 +20,7 @@ import {
   FAST_CARB_OPTIONS,
   HYPO_LOW_MGDL,
   HYPO_LOW_MMOL,
-  HYPO_SOS_REVIEW,
+  isHypoSosApproved,
   HYPO_SOS_REVIEW_NOTICE,
   HYPO_TIMER_MINUTES,
   SEVERE_ACTIONS,
@@ -42,7 +42,44 @@ import {
 
 const DURATION_MS = HYPO_TIMER_MINUTES * 60 * 1000;
 
+// The pending guidance (including its timer) must never be mounted before review.
 export default function HypoEmergencyModal() {
+  return isHypoSosApproved() ? <ReviewedHypoEmergencyModal /> : <EmergencyContactDialog />;
+}
+
+function EmergencyContactDialog() {
+  const { isHypoModalOpen, setIsHypoModalOpen } = useApp();
+  const close = () => setIsHypoModalOpen(false);
+  const modalRef = useModalFocus(isHypoModalOpen, close);
+
+  if (!isHypoModalOpen) return null;
+  return (
+    <div ref={modalRef} tabIndex={-1} className="fixed inset-0 z-[90] flex overflow-y-auto bg-slate-950/75 p-3 backdrop-blur-sm">
+      <section className="m-auto w-full max-w-lg overflow-hidden rounded-2xl bg-white text-slate-900 shadow-xl dark:bg-[var(--surface)] dark:text-slate-100"
+        role="dialog" aria-modal="true" aria-labelledby="hypo-contact-title">
+        <header className="flex items-center justify-between gap-3 bg-rose-600 px-5 py-3 text-white">
+          <div className="flex items-center gap-3">
+            <ShieldAlert size={22} aria-hidden="true" />
+            <h2 id="hypo-contact-title" className="text-xl font-bold">Hypo SOS</h2>
+          </div>
+          <button type="button" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/20" onClick={close} aria-label="Close Hypo SOS"><X size={20} /></button>
+        </header>
+        <div className="space-y-4 p-5">
+          <p role="note" className="rounded-lg p-3 text-sm bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+            {HYPO_SOS_REVIEW_NOTICE} The step-by-step guidance and recheck timer are unavailable until review is complete.
+          </p>
+          <p>For an emergency, contact local emergency services. Do not wait for this app.</p>
+          <a href={`tel:${EMERGENCY_NUMBER}`} className="flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-3 font-semibold bg-rose-700 text-white hover:bg-rose-800">
+            <Phone size={20} aria-hidden="true" /> Call {EMERGENCY_NUMBER} (India)
+          </a>
+          <p className="text-sm text-slate-600 dark:text-slate-300">Outside India, use your local emergency number.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ReviewedHypoEmergencyModal() {
   const { isHypoModalOpen, setIsHypoModalOpen } = useApp();
 
   // The countdown is derived from wall-clock timestamps, so it stays correct after the
@@ -154,14 +191,14 @@ export default function HypoEmergencyModal() {
         <Clock size={16} className="inline mr-2 -mt-0.5" aria-hidden="true" />
         Recheck in {formattedTime}
         <style jsx>{`
-          .hypo-pill { position: fixed; left: 12px; bottom: 12px; z-index: 60; min-height: 52px; padding: 8px 16px; border-radius: 9999px; font-size: 15px; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); }
+          .hypo-pill { position: fixed; left: 12px; bottom: 12px; z-index: 80; min-height: 52px; padding: 8px 16px; border-radius: 9999px; font-size: 15px; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); }
         `}</style>
       </button>
     ) : null;
   }
 
   return (
-    <div ref={modalRef} tabIndex={-1} className="hypo-overlay fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm">
+    <div ref={modalRef} tabIndex={-1} className="hypo-overlay fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-sm">
       <section
         className="hypo-dialog bg-white text-slate-900 dark:bg-[var(--surface)] dark:text-slate-100"
         role="dialog"
@@ -188,12 +225,6 @@ export default function HypoEmergencyModal() {
         </header>
 
         <div className="hypo-content">
-          {HYPO_SOS_REVIEW.status === 'pending' && (
-            <p className="hypo-review bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="note">
-              {HYPO_SOS_REVIEW_NOTICE}
-            </p>
-          )}
-
           {finished && (
             <p role="alert" className="hypo-severe border-amber-400 bg-amber-50 text-amber-950 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-100">
               <strong>{HYPO_TIMER_MINUTES} minutes have passed. Recheck your glucose now.</strong>
@@ -215,7 +246,7 @@ export default function HypoEmergencyModal() {
               {SEVERE_ACTIONS.map((action) => <li key={action}>{action}</li>)}
             </ul>
             <a href={`tel:${EMERGENCY_NUMBER}`} className="hypo-call bg-rose-700 text-white hover:bg-rose-800">
-              <Phone size={20} aria-hidden="true" /> Call {EMERGENCY_NUMBER} (emergency)
+              <Phone size={20} aria-hidden="true" /> Call {EMERGENCY_NUMBER} (India)
             </a>
           </aside>
 
@@ -818,7 +849,7 @@ export default function HypoEmergencyModal() {
           position: fixed;
           left: 12px;
           bottom: 12px;
-          z-index: 60;
+          z-index: 80;
           min-height: 52px;
           padding: 8px 16px;
           border-radius: 9999px;

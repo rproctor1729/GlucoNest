@@ -33,13 +33,18 @@ test.before(async () => {
 
 const { getPublishedMembers } = require('../src/data/teamMembers.ts');
 const member = {
-  id: 'example', firstName: 'Example', tagline: 'Add tagline here', role: 'Builder',
-  diagnosedNote: 'Diagnosed at ___', consent: true,
+  id: 'example', firstName: 'Example', tagline: 'Example community story', role: 'Builder',
+  diagnosedNote: 'Example diagnosis note', consent: true,
   story: { whoIAm: 'First part', myJourney: 'Second part', whatHelped: 'Third part', adviceForNewlyDiagnosed: 'Fourth part' },
 };
 
 test('only explicitly consented stories enter the public list', () => {
-  assert.deepEqual(getPublishedMembers([member, { ...member, consent: false }, { ...member, consent: undefined }]), [member]);
+  assert.deepEqual(getPublishedMembers(), [], 'no draft people should publish');
+  assert.deepEqual(getPublishedMembers([member, { ...member, consent: false }, { ...member, consent: undefined },
+    { ...member, tagline: 'Add tagline here' },
+    { ...member, diagnosedNote: 'Diagnosed at ___' },
+    { ...member, story: { ...member.story, whoIAm: 'Add story here' } },
+    { ...member, story: { ...member.story, myJourney: ' ' } }]), [member]);
 });
 
 test('About shows the team heading without the introductory panels', () => {
@@ -80,12 +85,12 @@ test('story cards, modal navigation, keyboard focus and dismissal', async t => {
   const cards = () => document.querySelectorAll('button[aria-haspopup="dialog"]');
   const dialog = () => document.querySelector('[role="dialog"]');
   await render([]);
-  assert.equal(document.querySelector('section'), null);
+  assert.ok(!document.querySelector('section'), 'no empty team section');
   await render([{ ...member, photo: '/example-portrait.jpg' }]);
   const portrait = document.querySelector('article img');
   assert.equal(portrait.alt, 'Portrait of Example');
   await React.act(async () => portrait.dispatchEvent(new window.Event('error')));
-  assert.equal(document.querySelector('article img'), null);
+  assert.ok(!document.querySelector('article img'), 'failed photo should be removed');
   assert.equal(document.querySelector('article span[aria-hidden="true"]').textContent, 'E');
   // The single member is the centre card of the carousel.
   const card = document.querySelector('article');
@@ -93,7 +98,7 @@ test('story cards, modal navigation, keyboard focus and dismissal', async t => {
   assert.equal(card.getAttribute('aria-roledescription'), 'slide');
   await render([member]);
   await click(cards()[0]);
-  assert.equal(dialog().querySelector('nav'), null);
+  assert.ok(!dialog().querySelector('nav'), 'single member needs no story navigation');
   await click(dialog().querySelector('button[aria-label="Close story"]'));
   for (const count of [5, 6, 8]) {
     await render(Array.from({ length: count }, (_, i) => ({ ...member, id: String(i), firstName: 'Member ' + (i + 1) })));
@@ -104,15 +109,15 @@ test('story cards, modal navigation, keyboard focus and dismissal', async t => {
   await click(document.querySelector('button[aria-label="Show Member 8"]'));
   const trigger = cards()[0];
   await click(trigger);
-  await new Promise(resolve => window.requestAnimationFrame(resolve));
+  await React.act(async () => { await new Promise(resolve => window.requestAnimationFrame(resolve)); });
   const close = dialog().querySelector('button');
   const next = dialog().querySelector('nav button:last-child');
-  assert.equal(document.activeElement, close);
+  assert.ok(document.activeElement === close, "Expected focus: close");
   assert.equal(document.body.style.overflow, 'hidden');
   await key('Tab', true);
-  assert.equal(document.activeElement, next);
+  assert.ok(document.activeElement === next, "Expected focus: next");
   await key('Tab');
-  assert.equal(document.activeElement, close);
+  assert.ok(document.activeElement === close, "Expected focus: close");
   await click(next);
   assert.match(document.getElementById(dialog().getAttribute('aria-labelledby')).textContent, /Member 1/);
   await click(dialog().querySelector('nav button'));
@@ -120,13 +125,13 @@ test('story cards, modal navigation, keyboard focus and dismissal', async t => {
   for (const value of Object.values(member.story)) assert.ok(dialog().textContent.includes(value));
   assert.equal(dialog().querySelector('blockquote').textContent, member.story.adviceForNewlyDiagnosed);
   await key('Escape');
-  assert.equal(dialog(), null);
-  assert.equal(document.activeElement, trigger);
+  assert.ok(!dialog(), 'dialog should close');
+  assert.ok(document.activeElement === trigger, "Expected focus: trigger");
   assert.equal(document.body.style.overflow, '');
   await click(trigger);
   await click(dialog().querySelector('blockquote'));
   assert.ok(dialog());
   await click(dialog().parentElement);
-  assert.equal(dialog(), null);
-  assert.equal(document.activeElement, trigger);
+  assert.ok(!dialog(), 'dialog should close');
+  assert.ok(document.activeElement === trigger, "Expected focus: trigger");
 });

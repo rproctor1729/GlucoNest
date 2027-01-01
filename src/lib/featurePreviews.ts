@@ -1,4 +1,3 @@
-import { LOCAL_DATA_KEYS, isManualGlucoseReading, isMealLogEntry } from './localData';
 import { mockGlucoseReadings } from '../data/mockGlucose';
 import { initialMockMeals } from '../data/mockMeals';
 import { indianFoodDatabase } from '../data/indianFoods';
@@ -7,27 +6,11 @@ import type { GlucoseReading, IndianFoodItem, MealLogEntry } from '../types';
 export interface DashboardPreviewData {
   readings: GlucoseReading[];
   meals: MealLogEntry[];
-  sample: boolean;
+  sample: true;
 }
 
-function readRecords<T>(storage: Pick<Storage, 'getItem'>, key: string, valid: (item: unknown) => item is T): T[] {
-  const raw = storage.getItem(key);
-  if (raw === null) return [];
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed) || !parsed.every(valid)) throw new Error('Invalid local records');
-  return parsed;
-}
-
-export function loadDashboardPreview(storage: Pick<Storage, 'getItem'> = window.localStorage, now = new Date()): DashboardPreviewData | null {
-  const today = (timestamp: string) => {
-    const date = new Date(timestamp);
-    return date <= now && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
-  };
-  const readings = readRecords(storage, LOCAL_DATA_KEYS.readings, isManualGlucoseReading)
-    .filter(reading => !reading.isDemo && today(reading.timestamp)).sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-  const meals = readRecords(storage, LOCAL_DATA_KEYS.meals, isMealLogEntry)
-    .filter(meal => !meal.isDemo && today(meal.timestamp)).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
-  if (readings.length || meals.length) return { readings, meals, sample: false };
+// Public-facing previews must never access the user's personal browser storage.
+export function loadDashboardPreview(): DashboardPreviewData | null {
   if (!mockGlucoseReadings.length && !initialMockMeals.length) return null;
   return { readings: mockGlucoseReadings, meals: initialMockMeals, sample: true };
 }
