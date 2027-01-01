@@ -30,3 +30,11 @@ jobs:
       - run: npm run smoke:worker
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
+      - name: Preserve browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -28,9 +28,14 @@ npm run test:browser
 
 On a supported Linux CI runner, `npx playwright install --with-deps chromium firefox webkit`
 also installs the browser's system libraries. The browser suite then starts a
-local-only Wrangler server with the production static export; it does not call
-the live Worker, upload anything, or access real browser storage. The test
-script can also use an installed compatible Chromium via
+local-only **HTTPS** Wrangler server with the production static export. WebKit
+applies the production CSP's `upgrade-insecure-requests` directive to loopback
+assets, so an HTTP-only server would fail to load CSS, scripts and images.
+Playwright accepts Wrangler's local self-signed certificate in its isolated
+test contexts and Chromium test process (its service-worker loader does not
+inherit the context setting). Deployed TLS verification and security headers
+are unchanged. The suite does not call the live Worker, upload anything, or
+access real browser storage. The test script can also use an installed compatible Chromium via
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if the normal browser download is unavailable.
 The default is Playwright-managed browsers. If a sandbox lacks WebKit's system
 libraries, run the verified subset explicitly with

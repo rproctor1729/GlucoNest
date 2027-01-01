@@ -4,7 +4,12 @@ import { completeOnboarding, noHorizontalOverflow, assertAccessibility, recordPa
 
 test('home, My Day, emergency boundary, keyboard dialogs and doctor-report navigation', async ({ page }) => {
   const errors = recordPageErrors(page);
-  await page.goto('/#home');
+  const response = await page.goto('/#home');
+  // Guard against an HTTP-only preview or a weakened production CSP. WebKit
+  // upgrades subresource requests to HTTPS when this directive is present.
+  expect(new URL(page.url()).protocol).toBe('https:');
+  expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
+  expect(await response.headerValue('content-security-policy')).toContain('upgrade-insecure-requests');
   await expect(page.getByRole('heading', { name: 'Everyday life with type 1 diabetes.' })).toBeVisible();
   await noHorizontalOverflow(page);
   await assertAccessibility(page);
@@ -44,6 +49,17 @@ test('home, My Day, emergency boundary, keyboard dialogs and doctor-report navig
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
+  // WebKit can update dark backgrounds before inherited foreground colors.
+  // Wait for the actual heading, chart stats and visible navigation icon to
+  // resolve the new foreground; a persistent contrast defect still fails.
+  const darkForeground = 'rgb(239, 241, 237)';
+  await expect(page.locator('.brand-button > span')).toHaveCSS('color', darkForeground);
+  await expect(page.getByRole('heading', { name: 'Reading details', exact: true })).toHaveCSS('color', darkForeground);
+  const stats = page.locator('[class*="periodStats"] strong');
+  await expect(stats).toHaveCount(3);
+  for (const stat of await stats.all()) await expect(stat).toHaveCSS('color', darkForeground);
+  const menu = page.getByRole('button', { name: 'Open navigation', exact: true });
+  if (await menu.isVisible()) await expect(menu.locator('svg')).toHaveCSS('stroke', darkForeground);
   await noHorizontalOverflow(page);
   await assertAccessibility(page);
 
@@ -122,7 +138,11 @@ test('offline shell works after a controlled online load', async ({ page, contex
   await page.goto('/#home');
   const home = page.getByRole('heading', { name: 'Everyday life with type 1 diabetes.' });
   await expect(home).toBeVisible();
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Fail with a useful bounded assertion if TLS or registration is broken,
+  // rather than leaving serviceWorker.ready pending until the test times out.
+  await expect.poll(() => page.evaluate(async () =>
+    Boolean((await navigator.serviceWorker.getRegistration())?.active)
+  )).toBe(true);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   // Warm the app shell and bundles through the controlling service worker.
   await page.reload();

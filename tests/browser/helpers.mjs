@@ -22,7 +22,12 @@ export async function noHorizontalOverflow(page) {
 }
 
 export async function assertAccessibility(page) {
-  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    // Give the browser a completed render after a theme or dialog change.
+    // WebKit may otherwise expose stale foreground styles during an axe scan.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
   if (!await page.evaluate(() => Boolean(window.axe))) {
     await page.addScriptTag({ path: require.resolve('axe-core') });
   }
