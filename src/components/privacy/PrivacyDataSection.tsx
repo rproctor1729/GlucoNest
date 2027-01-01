@@ -43,7 +43,7 @@ interface Pending {
 export default function PrivacyDataSection() {
   const {
     manualReadings, meals, insulinLogs, activityLogs, feedbackList,
-    notes, importNotes, importLocalDataBackup, deleteAllPersonalData, localDataError,
+    notes, importLocalDataBackup, deleteAllPersonalData, localDataError,
   } = useApp();
 
   const [encrypt, setEncrypt] = useState(true);
@@ -176,12 +176,7 @@ export default function PrivacyDataSection() {
     try {
       // Protect against accidental loss: save what is here now before merging.
       if (safetyCopy && personalTotal > 0) await writeBackup('GlucoNest-before-restore', { password: safetyPassword });
-      importLocalDataBackup(pending.data);
-      if (pending.notes.length > 0 && !importNotes(pending.notes)) {
-        setError('Your records were restored, but the notes could not be saved. Browser storage may be unavailable.');
-        setPending(null);
-        return;
-      }
+      importLocalDataBackup(pending.data, pending.notes);
       const added = Object.values(pending.data.data).reduce((n, list) => n + list.length, 0) + pending.notes.length;
       setStatus(`Restore complete: ${added} record${added === 1 ? '' : 's'} merged, ${pending.duplicates.total} duplicate${pending.duplicates.total === 1 ? '' : 's'} skipped. Existing records not in the file were kept.`);
       setPending(null);

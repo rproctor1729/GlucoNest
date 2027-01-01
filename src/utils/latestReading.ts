@@ -7,7 +7,7 @@ export interface LatestCandidate {
   timestamp?: string;
 }
 
-export function getLatestReading<T extends LatestCandidate>(readings: readonly T[]): T | null {
+export function getLatestReading<T extends LatestCandidate>(readings: readonly T[], now = Date.now()): T | null {
   let latest: T | null = null;
   let latestTime = -Infinity;
   let fallback: T | null = null;
@@ -15,7 +15,7 @@ export function getLatestReading<T extends LatestCandidate>(readings: readonly T
   for (const reading of readings) {
     const time = reading.timestamp ? Date.parse(reading.timestamp) : NaN;
     if (Number.isFinite(time)) {
-      if (time >= latestTime) {
+      if (time <= now && time >= latestTime) {
         latest = reading;
         latestTime = time;
       }

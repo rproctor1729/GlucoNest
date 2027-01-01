@@ -93,15 +93,16 @@ export default function DoctorReportSection() {
         ) : (
           <>
             <section className="space-y-2">
-              <h4 className="font-semibold text-slate-900 dark:text-white">Time in range ({report.readingCount} readings)</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white">{report.stats.kind === 'intermittent' ? 'Share of recorded readings' : 'Time in range'} ({report.readingCount} readings)</h4>
               <table className="w-full text-sm">
                 <tbody className="divide-y border-slate-200 dark:border-slate-800 dark:border-slate-200 dark:border-slate-800">
-                  <tr><td className="py-1.5">In range ({fmt(targetRange.low)}–{fmt(targetRange.high)} {glucoseUnit})</td><td className="py-1.5 text-right font-mono">{report.tir.hasSufficientData ? `${report.tir.inRangePercent}%` : '—'}</td></tr>
-                  <tr><td className="py-1.5">Below range (under {fmt(targetRange.low)})</td><td className="py-1.5 text-right font-mono">{report.tir.hasSufficientData ? `${report.tir.timeBelowRangePercent}%` : '—'}</td></tr>
-                  <tr><td className="py-1.5">Above range (over {fmt(targetRange.high)})</td><td className="py-1.5 text-right font-mono">{report.tir.hasSufficientData ? `${report.tir.timeAboveRangePercent}%` : '—'}</td></tr>
+                  <tr><td className="py-1.5">In range ({fmt(targetRange.low)}–{fmt(targetRange.high)} {glucoseUnit})</td><td className="py-1.5 text-right font-mono">{(report.stats.timeInRange || report.stats.recordedShare) ? `${(report.stats.timeInRange ?? report.stats.recordedShare)!.inRange}%` : '—'}</td></tr>
+                  <tr><td className="py-1.5">Below range (under {fmt(targetRange.low)})</td><td className="py-1.5 text-right font-mono">{(report.stats.timeInRange || report.stats.recordedShare) ? `${(report.stats.timeInRange ?? report.stats.recordedShare)!.below}%` : '—'}</td></tr>
+                  <tr><td className="py-1.5">Above range (over {fmt(targetRange.high)})</td><td className="py-1.5 text-right font-mono">{(report.stats.timeInRange || report.stats.recordedShare) ? `${(report.stats.timeInRange ?? report.stats.recordedShare)!.above}%` : '—'}</td></tr>
                 </tbody>
               </table>
-              {!report.tir.hasSufficientData && <p className="text-xs text-slate-500 dark:text-slate-400">At least 12 hours of closely spaced readings are needed for time-based percentages.</p>}
+              {report.stats.coveragePercent !== null && <p className="text-xs text-slate-500 dark:text-slate-400">Sensor coverage: {report.stats.coveragePercent}% of selected period.</p>}
+              {report.stats.withheld.map(reason => <p key={reason} className="text-xs text-slate-500 dark:text-slate-400">{reason}</p>)}
             </section>
 
             <section className="space-y-2 overflow-x-auto">

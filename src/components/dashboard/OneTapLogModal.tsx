@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { X, Utensils, Syringe, Activity, Check, Plus, Sparkles } from 'lucide-react';
 import { parseQuickEntry, timestampFor, describeEntry, activityTypeFor, type QuickEntry, type QuickEntryResult } from '@/utils/quickEntry';
 
 // timestamp is set for typed entries ("2u 15m ago"); taps leave it empty and use the current time.
-type PendingInsulin = { units: number; subType: 'rapid' | 'basal'; label: string; timestamp?: string };
+type PendingInsulin = { units: number; subType: 'rapid' | 'basal' | 'unspecified'; label: string; timestamp?: string };
 
 export default function OneTapLogModal() {
   const {
@@ -20,16 +20,32 @@ export default function OneTapLogModal() {
   const [activeTab, setActiveTab] = useState<'carbs' | 'insulin' | 'exercise'>('carbs');
   const [customValue, setCustomValue] = useState<string>('');
   const [note, setNote] = useState<string>('');
-  const [insulinSubtype, setInsulinSubtype] = useState<'rapid' | 'basal'>('rapid');
+  const [insulinSubtype, setInsulinSubtype] = useState<'rapid' | 'basal' | 'unspecified'>('unspecified');
   const [justLogged, setJustLogged] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const closing = useRef(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishSaved = () => {
+    closing.current = true;
+    closeTimer.current = setTimeout(() => setIsOneTapModalOpen(false), 700);
+  };
+  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
   // Insulin is never logged on a single tap: the user must confirm the exact dose first.
   const [pendingInsulin, setPendingInsulin] = useState<PendingInsulin | null>(null);
   const [typedText, setTypedText] = useState<string>('');
   const [typedReview, setTypedReview] = useState<QuickEntryResult | null>(null);
+  const reviewedAt = useRef<number>(0);
 
   // Clear any unconfirmed dose and typed entry when the modal closes.
   useEffect(() => {
     if (!isOneTapModalOpen) {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+      closing.current = false;
+      setJustLogged(null);
+      setSaveFailed(false);
+      setCustomValue('');
+      setNote('');
+      setInsulinSubtype('unspecified');
       setPendingInsulin(null);
       setTypedText('');
       setTypedReview(null);
@@ -43,6 +59,7 @@ export default function OneTapLogModal() {
     value: number,
     itemNote?: string
   ) => {
+    if (closing.current) return;
     const timestamp = new Date().toISOString();
     let saved: boolean;
 
@@ -68,9 +85,9 @@ export default function OneTapLogModal() {
     } else {
       saved = addActivityLog({
         timestamp,
-        type: 'walk',
+        type: activityTypeFor(itemNote || note || ''),
         durationMinutes: value,
-        intensity: 'moderate',
+        intensity: 'unspecified',
         notes: itemNote || note || undefined,
         isDemo: false,
       });
@@ -78,51 +95,43 @@ export default function OneTapLogModal() {
 
     setJustLogged(saved
       ? `${value}${type === 'carbs' ? 'g carbs' : ' min activity'} logged`
-      : 'Not saved. Export a backup before leaving this page.');
-    setTimeout(() => {
-      setJustLogged(null);
-      setIsOneTapModalOpen(false);
-      setCustomValue('');
-      setNote('');
-    }, 700);
+      : 'Not saved. Your entry is still here.');
+    setSaveFailed(!saved);
+    if (saved) finishSaved();
   };
 
   const confirmInsulin = () => {
-    if (!pendingInsulin) return;
+    if (!pendingInsulin || pendingInsulin.subType === 'unspecified' || closing.current) return;
     const saved = addInsulinLog({
       timestamp: pendingInsulin.timestamp ?? new Date().toISOString(),
       type: pendingInsulin.subType,
       units: pendingInsulin.units,
-      brandName: pendingInsulin.subType === 'basal' ? 'Lantus / Tresiba' : 'Novorapid / Humalog',
-      deliveryMethod: 'pen',
       notes: pendingInsulin.label || note || undefined,
       isDemo: false,
     });
-    setPendingInsulin(null);
+    if (saved) setPendingInsulin(null);
     setJustLogged(saved
       ? `${pendingInsulin.units}u insulin logged`
-      : 'Not saved. Export a backup before leaving this page.');
-    setTimeout(() => {
-      setJustLogged(null);
-      setIsOneTapModalOpen(false);
-      setCustomValue('');
-      setNote('');
-    }, 700);
+      : 'Not saved. Your entry is still here.');
+    setSaveFailed(!saved);
+    if (saved) finishSaved();
   };
 
-  const requestInsulin = (units: number, subType: 'rapid' | 'basal', label: string) => {
+  const requestInsulin = (units: number, subType: 'rapid' | 'basal' | 'unspecified', label: string) => {
+    if (closing.current) return;
     setPendingInsulin({ units, subType, label });
   };
 
   const reviewTyped = (e: React.FormEvent) => {
     e.preventDefault();
     if (!typedText.trim()) return;
+    reviewedAt.current = Date.now();
     setTypedReview(parseQuickEntry(typedText));
   };
 
   // Carbs and activity are saved on this step. Insulin is only staged; it is recorded after the confirmation below.
   const saveTyped = () => {
-    if (!typedReview || typedReview.errors.length > 0 || typedReview.entries.length === 0) return;
+    if (closing.current || pendingInsulin || !typedReview || typedReview.errors.length > 0 || typedReview.entries.length === 0) return;
     const insulinEntries = typedReview.entries.filter(
       (entry): entry is Extract<QuickEntry, { kind: 'insulin' }> => entry.kind === 'insulin'
     );
@@ -131,9 +140,9 @@ export default function OneTapLogModal() {
       return;
     }
 
-    const now = Date.now();
+    const now = reviewedAt.current;
     let savedCount = 0;
-    let allSaved = true;
+    const failed: QuickEntry[] = [];
     for (const entry of typedReview.entries) {
       if (entry.kind === 'insulin') continue;
       const timestamp = timestampFor(entry, now);
@@ -159,14 +168,24 @@ export default function OneTapLogModal() {
             timestamp,
             type: activityTypeFor(entry.label),
             durationMinutes: entry.minutes,
-            intensity: 'moderate',
+            intensity: 'unspecified',
             isDemo: false,
           });
       if (saved) savedCount += 1;
-      else allSaved = false;
+      else failed.push(entry);
     }
 
     const insulin = insulinEntries[0];
+    if (failed.length) {
+      // Successful rows are removed from the retry list, so a retry cannot duplicate them.
+      const remaining = [...failed, ...insulinEntries];
+      setTypedText(remaining.map(entry => entry.raw).join(', '));
+      setTypedReview({ entries: remaining, errors: [] });
+      setSaveFailed(true);
+      setJustLogged(`${savedCount} saved; ${failed.length} not saved. Review the remaining entries and retry.`);
+      return;
+    }
+    setSaveFailed(false);
     setTypedText('');
     setTypedReview(null);
 
@@ -174,25 +193,16 @@ export default function OneTapLogModal() {
       setPendingInsulin({
         units: insulin.units,
         subType: insulin.subType,
-        label: 'Typed entry',
+        label: insulin.raw,
         timestamp: timestampFor(insulin, now),
       });
       setActiveTab('insulin');
-      setJustLogged(allSaved
-        ? (savedCount ? `${savedCount} saved. Confirm the insulin dose below.` : 'Confirm the insulin dose below.')
-        : 'Some entries were not saved. Export a backup before leaving this page.');
+      setJustLogged(savedCount ? `${savedCount} saved. Confirm the insulin dose below.` : 'Confirm the insulin dose below.');
       return;
     }
 
-    setJustLogged(allSaved
-      ? `${savedCount} ${savedCount === 1 ? 'entry' : 'entries'} saved`
-      : 'Not saved. Export a backup before leaving this page.');
-    setTimeout(() => {
-      setJustLogged(null);
-      setIsOneTapModalOpen(false);
-      setCustomValue('');
-      setNote('');
-    }, 700);
+    setJustLogged(`${savedCount} ${savedCount === 1 ? 'entry' : 'entries'} saved`);
+    finishSaved();
   };
 
   const handleCustomSubmit = (e: React.FormEvent) => {
@@ -225,7 +235,7 @@ export default function OneTapLogModal() {
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Log in under 3 seconds. Presets or quick custom numbers.
+              Record your own meals, activity and insulin.
             </p>
           </div>
           <button
@@ -249,7 +259,7 @@ export default function OneTapLogModal() {
                 type="text"
                 value={typedText}
                 onChange={(e) => { setTypedText(e.target.value); setTypedReview(null); }}
-                placeholder="e.g. 2u 15m ago, 45g carbs, run 30m"
+                placeholder="e.g. 45g carbs, run 30m"
                 autoComplete="off"
                 aria-describedby="quick-entry-help"
                 className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-nest-500/50"
@@ -284,7 +294,7 @@ export default function OneTapLogModal() {
                 <button
                   type="button"
                   onClick={saveTyped}
-                  disabled={typedReview.errors.length > 0 || typedReview.entries.length === 0}
+                  disabled={closing.current || !!pendingInsulin || typedReview.errors.length > 0 || typedReview.entries.length === 0}
                   className="px-4 py-2 rounded-xl bg-nest-600 hover:bg-nest-700 disabled:opacity-40 text-white text-xs font-semibold"
                 >
                   Save entries
@@ -336,8 +346,8 @@ export default function OneTapLogModal() {
 
         {/* Feedback Banner */}
         {justLogged && (
-          <div className="bg-emerald-500 text-white py-2 px-4 text-center text-xs font-semibold flex items-center justify-center gap-2 animate-fadeIn">
-            <Check className="w-4 h-4" />
+          <div role={saveFailed ? "alert" : "status"} className={`${saveFailed ? "bg-amber-800" : "bg-emerald-700"} text-white py-2 px-4 text-center text-xs font-semibold flex items-center justify-center gap-2 animate-fadeIn`}>
+            {!saveFailed && <Check className="w-4 h-4" />}
             <span>{justLogged}</span>
           </div>
         )}
@@ -431,34 +441,21 @@ export default function OneTapLogModal() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {[
-                  { units: 1, label: 'Correction 1u' },
-                  { units: 2, label: 'Light 2u' },
-                  { units: 4, label: 'Standard 4u' },
-                  { units: 6, label: 'Full meal 6u' },
-                ].map((item) => (
-                  <button
-                    key={item.units}
-                    type="button"
-                    onClick={() => requestInsulin(item.units, insulinSubtype, `${item.units}u ${insulinSubtype}`)}
-                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-nest-500 hover:bg-nest-50/50 dark:hover:bg-nest-950/40 text-center transition-all group"
-                  >
-                    <div className="text-xl font-bold font-mono text-slate-900 dark:text-white group-hover:text-nest-600 dark:group-hover:text-nest-400">
-                      +{item.units}u
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {item.label}
-                    </div>
-                  </button>
-                ))}
-              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300">Enter the insulin amount you already took using the custom entry below.</p>
 
               {pendingInsulin && (
                 <div role="alertdialog" aria-label="Confirm insulin dose" className="mt-4 p-3.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 space-y-3">
                   <p className="text-xs text-amber-900 dark:text-amber-200">
-                    Confirm you gave <strong className="font-mono">{pendingInsulin.units}u</strong> of {pendingInsulin.subType} insulin. This only records the dose; it does not calculate one.
+                    Confirm you gave <strong className="font-mono">{pendingInsulin.units}u</strong>. Select the insulin type you actually used. This only records the dose; it does not calculate one.
                   </p>
+                  <label className="block text-xs font-semibold">
+                    Insulin type
+                    <select value={pendingInsulin.subType} onChange={e => setPendingInsulin({ ...pendingInsulin, subType: e.target.value as PendingInsulin['subType'] })} className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2">
+                      <option value="unspecified">Choose type</option>
+                      <option value="rapid">Rapid</option>
+                      <option value="basal">Basal</option>
+                    </select>
+                  </label>
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"
@@ -470,6 +467,7 @@ export default function OneTapLogModal() {
                     <button
                       type="button"
                       onClick={confirmInsulin}
+                      disabled={pendingInsulin.subType === 'unspecified' || closing.current}
                       className="px-4 py-2 rounded-xl bg-nest-600 hover:bg-nest-700 text-white text-xs font-semibold"
                     >
                       Yes, log {pendingInsulin.units}u

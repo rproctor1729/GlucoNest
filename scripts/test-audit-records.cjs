@@ -82,7 +82,7 @@ test('collection writes use the last successful write in the same tick and leave
     ...collections, ['manualReadings', 'addReading', null, 'gluconest_manual_readings'],
     ['feedbackList', 'submitFeedback', null, 'gluconest_feedback'],
   ]) {
-    const entry = { ...api[collection][0], timestamp: new Date().toISOString(), value: 110, source: 'manual' };
+    const entry = { ...api[collection][0], timestamp: new Date().toISOString(), timeLabel: '12:00', value: 110, source: 'manual' };
     await React.act(() => {
       assert.equal(api[add]({ ...entry, notes: 'first' }), true);
       assert.equal(api[add]({ ...entry, notes: 'second' }), true);
@@ -175,4 +175,37 @@ test('TIR still gives the final reading no bucket time when a qualifying interva
   assert.equal(result.coverageMinutes, 5);
   assert.equal(result.inRangePercent, 100);
   assert.equal(result.meanGlucose, 155);
+});
+
+test('stale collection writes do not overwrite newer browser records', async t => {
+  const app = await mount(t);
+  const key = 'gluconest_manual_readings';
+  const record = { id: 'external', timestamp: new Date(Date.now() - 60000).toISOString(), value: 100, timeLabel: '12:00', source: 'manual' };
+  window.localStorage.setItem(key, JSON.stringify([record]));
+  await React.act(() => assert.equal(app().addReading({ ...record, id: 'stale-tab' }), false));
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(key)), [record]);
+  assert.match(app().localDataError, /another tab/);
+});
+
+test('backup restores notes and logs together and rolls back if notes cannot be stored', async t => {
+  const app = await mount(t);
+  const key = 'gluconest_manual_readings';
+  const reading = { id: 'original', timestamp: new Date(Date.now() - 60000).toISOString(), value: 100, timeLabel: '12:00', source: 'manual' };
+  await React.act(() => assert.equal(app().addReading(reading), true));
+  const before = window.localStorage.getItem(key);
+  const backup = { app: 'GlucoNest', schemaVersion: 1, exportedAt: new Date().toISOString(), data: { manualReadings: [{ ...reading, id: 'incoming' }], meals: [], insulinLogs: [], activityLogs: [], feedbackList: [] } };
+  const note = { id: 'note', timestamp: reading.timestamp, category: 'general', content: 'synthetic note' };
+  const original = window.Storage.prototype.setItem;
+  const broken = t.mock.method(window.Storage.prototype, 'setItem', function(key, value) {
+    if (key === 'gluconest_notes') throw new Error('quota');
+    return original.call(this, key, value);
+  });
+  await React.act(() => assert.throws(() => app().importLocalDataBackup(backup, [note]), /could not be saved/));
+  assert.equal(window.localStorage.getItem(key), before);
+  assert.equal(app().manualReadings.length, 1);
+  assert.equal(app().notes.length, 0);
+  broken.mock.restore();
+  await React.act(() => app().importLocalDataBackup(backup, [note]));
+  assert.equal(app().manualReadings.length, 2);
+  assert.equal(app().notes.length, 1);
 });

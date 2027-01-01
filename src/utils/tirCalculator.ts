@@ -134,11 +134,13 @@ export function calculateDetailedTIR(
     minReading = Math.min(minReading, value);
     maxReading = Math.max(maxReading, value);
 
-    if (value < 54) buckets.veryLow += weight;
-    else if (value < targetLow) buckets.low += weight;
-    else if (value <= targetHigh) buckets.inRange += weight;
-    else if (value <= 250) buckets.high += weight;
-    else buckets.veryHigh += weight;
+    if (value < targetLow) {
+      if (value < 54) buckets.veryLow += weight;
+      else buckets.low += weight;
+    } else if (value > targetHigh) {
+      if (value > 250) buckets.veryHigh += weight;
+      else buckets.high += weight;
+    } else buckets.inRange += weight;
   });
 
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);

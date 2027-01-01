@@ -120,19 +120,22 @@ export default function QuickLogSection() {
     }
 
     const dateTime = parseLocalDateTime(formDate, formTime);
-    if (!dateTime) { showToast('Choose a valid local date and time.'); return; }
+    if (!dateTime || dateTime.getTime() > Date.now()) { showToast('Choose a valid date and time that is not in the future.'); return; }
     const timestamp = dateTime.toISOString();
 
     if (editingId) {
       const saved = updateMealLog(editingId, {
         name: mealName || 'Logged Meal',
         totalCarbs: carbsNum,
-        items: [{ foodId: 'custom-food', name: mealName || 'Logged meal', servings: 1, servingDescription: 'Custom portion', carbsPerServing: carbsNum, totalCarbs: carbsNum }],
+        ...(meals.find(meal => meal.id === editingId)?.totalCarbs === carbsNum ? {} : {
+          items: [{ foodId: 'custom-food', name: mealName || 'Logged meal', servings: 1, servingDescription: 'Custom portion', carbsPerServing: carbsNum, totalCarbs: carbsNum }],
+        }),
         mealType,
         notes: mealNotes,
         timestamp,
       });
-      showToast(saved ? 'Meal updated successfully' : 'Not saved. Export a backup before leaving this page.');
+      showToast(saved ? 'Meal updated successfully' : 'Not saved. Your entry is still here.');
+      if (!saved) return;
     } else {
       const saved = addMealLog({
         timestamp,
@@ -152,7 +155,8 @@ export default function QuickLogSection() {
         notes: mealNotes,
         isDemo: false,
       });
-      showToast(saved ? 'Meal recorded to local logs' : 'Not saved. Export a backup before leaving this page.');
+      showToast(saved ? 'Meal recorded to local logs' : 'Not saved. Your entry is still here.');
+      if (!saved) return;
     }
     resetForms();
   };
@@ -170,7 +174,7 @@ export default function QuickLogSection() {
     }
 
     const dateTime = parseLocalDateTime(formDate, formTime);
-    if (!dateTime) { showToast('Choose a valid local date and time.'); return; }
+    if (!dateTime || dateTime.getTime() > Date.now()) { showToast('Choose a valid date and time that is not in the future.'); return; }
     const timestamp = dateTime.toISOString();
 
     if (editingId) {
@@ -181,18 +185,19 @@ export default function QuickLogSection() {
         notes: insulinNotes,
         timestamp,
       });
-      showToast(saved ? 'Insulin dose updated' : 'Not saved. Export a backup before leaving this page.');
+      showToast(saved ? 'Insulin dose updated' : 'Not saved. Your entry is still here.');
+      if (!saved) return;
     } else {
       const saved = addInsulinLog({
         timestamp,
         type: insulinType,
         units: unitsNum,
         brandName: insulinBrand,
-        deliveryMethod: 'pen',
         notes: insulinNotes,
         isDemo: false,
       });
-      showToast(saved ? 'Insulin dose logged' : 'Not saved. Export a backup before leaving this page.');
+      showToast(saved ? 'Insulin dose logged' : 'Not saved. Your entry is still here.');
+      if (!saved) return;
     }
     resetForms();
   };
@@ -295,7 +300,7 @@ export default function QuickLogSection() {
       return;
     }
     const manualTimestamp = parseLocalDateTime(formDate, formTime);
-    if (!manualTimestamp) { showToast('Choose a valid local date and time.'); return; }
+    if (!manualTimestamp || manualTimestamp.getTime() > Date.now()) { showToast('Choose a valid date and time that is not in the future.'); return; }
     const timeLabel = manualTimestamp.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
@@ -311,7 +316,8 @@ export default function QuickLogSection() {
       isDemo: false,
     });
 
-    showToast(saved ? 'Manual glucose reading saved' : 'Not saved. Export a backup before leaving this page.');
+    showToast(saved ? 'Manual glucose reading saved' : 'Not saved. Your entry is still here.');
+    if (!saved) return;
     resetForms();
   };
 
@@ -324,7 +330,7 @@ export default function QuickLogSection() {
     }
 
     const dateTime = parseLocalDateTime(formDate, formTime);
-    if (!dateTime) { showToast('Choose a valid local date and time.'); return; }
+    if (!dateTime || dateTime.getTime() > Date.now()) { showToast('Choose a valid date and time that is not in the future.'); return; }
     const timestamp = dateTime.toISOString();
 
     const saved = addActivityLog({
@@ -336,7 +342,8 @@ export default function QuickLogSection() {
       isDemo: false,
     });
 
-    showToast(saved ? 'Activity logged' : 'Not saved. Export a backup before leaving this page.');
+    showToast(saved ? 'Activity logged' : 'Not saved. Your entry is still here.');
+    if (!saved) return;
     resetForms();
   };
 

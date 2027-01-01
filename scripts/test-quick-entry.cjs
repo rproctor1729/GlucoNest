@@ -18,7 +18,7 @@ test('insulin is recorded with its time and type, never calculated', () => {
   assert.deepEqual(errors, []);
   assert.equal(entries[0].kind, 'insulin');
   assert.equal(entries[0].units, 2);
-  assert.equal(entries[0].subType, 'rapid');
+  assert.equal(entries[0].subType, 'unspecified');
   assert.equal(entries[0].minutesAgo, 15);
 });
 
@@ -96,4 +96,12 @@ test('timestamps are shifted back by the stated time', () => {
 test('the review text states what will be saved', () => {
   const [entry] = parseQuickEntry('2u basal 15m ago').entries;
   assert.equal(describeEntry(entry), '2 u basal insulin, 15 min ago');
+});
+
+test('signed, partial and ambiguous amounts are never silently interpreted', () => {
+  for (const input of ['-2u', '−2u', '+2u', '.5u', '2.u', '2u 45g', '2u 3u', '45g 30g', 'run 30m 10m', '2u 1h ago 15m ago', '2u -15m ago', 'no 2u', 'basal rapid 2u']) {
+    const result = parseQuickEntry(input);
+    assert.equal(result.entries.length, 0, input);
+    assert.ok(result.errors.length, input);
+  }
 });

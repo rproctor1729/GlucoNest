@@ -316,7 +316,7 @@ export default function DevicesSection() {
           <span className={styles.fileIcon}><Upload size={22} aria-hidden="true" /></span>
           <h3 className="font-semibold text-slate-900 dark:text-white">Import glucose readings</h3>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Choose a CSV with a timestamp (or date) and glucose/value column. Values in mmol/L are converted to mg/dL. Files are parsed locally; no upload occurs.
+            Choose a CSV with a timestamp (or separate date and time columns) and glucose/value column. Values in mmol/L are converted to mg/dL. Files are parsed locally; no upload occurs.
           </p>
         </div>
         <label className="focus-within:ring-2 focus-within:ring-nest-500 inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
@@ -344,7 +344,7 @@ export default function DevicesSection() {
         {csvError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">{csvError}</p>}
         {csvStatus && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">{csvStatus}</p>}
         <p className="text-[11px] text-slate-600 dark:text-slate-400">
-          Up to 5 MB / 10,000 rows. Use timestamp and glucose columns, or separate date and time columns. Units: mg/dL or mmol/L. Duplicates are skipped.
+          Up to 5 MB / 10,000 rows. Use ISO timestamps (YYYY-MM-DDTHH:mm:ss with an optional offset), or separate date and time columns. Times without an offset use this device&apos;s local time. Units: mg/dL or mmol/L. Duplicates are skipped.
         </p>
       </section>
 

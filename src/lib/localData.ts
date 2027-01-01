@@ -109,7 +109,7 @@ export function isActivityLogEntry(value: unknown): value is ActivityLogEntry {
     typeof value.durationMinutes === 'number' &&
     Number.isFinite(value.durationMinutes) &&
     value.durationMinutes > 0 &&
-    ['light', 'moderate', 'vigorous'].includes(String(value.intensity)) &&
+    ['light', 'moderate', 'vigorous', 'unspecified'].includes(String(value.intensity)) &&
     isOptionalString(value.notes) &&
     (value.isDemo === undefined || typeof value.isDemo === 'boolean')
   );

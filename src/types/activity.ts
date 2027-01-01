@@ -6,7 +6,7 @@ export interface ActivityLogEntry {
   timestamp: string; // ISO string
   type: 'walk' | 'run' | 'gym' | 'cycling' | 'yoga' | 'sports' | 'other';
   durationMinutes: number;
-  intensity: 'light' | 'moderate' | 'vigorous';
+  intensity: 'light' | 'moderate' | 'vigorous' | 'unspecified';
   notes?: string;
   isDemo?: boolean;
 }

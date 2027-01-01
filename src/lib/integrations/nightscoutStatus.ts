@@ -20,7 +20,10 @@ export function describeFreshness(latestTimestamp: string | null | undefined, no
   if (!Number.isFinite(time)) {
     return { level: 'unavailable', ageMinutes: null, label: 'No reading time available' };
   }
-  const ageMinutes = Math.max(0, Math.floor((now - time) / 60000));
+  if (time > now) {
+    return { level: 'unavailable', ageMinutes: null, label: 'Reading time is in the future. Check device clocks.' };
+  }
+  const ageMinutes = Math.floor((now - time) / 60000);
   if (ageMinutes <= CURRENT_MAX_MINUTES) {
     return { level: 'current', ageMinutes, label: ageMinutes < 1 ? 'Updated just now' : `Updated ${ageMinutes} min ago` };
   }

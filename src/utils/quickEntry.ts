@@ -2,7 +2,7 @@
 // The parser only records what the user typed. It never calculates a dose or suggests one.
 
 export type QuickEntry =
-  | { kind: 'insulin'; units: number; subType: 'rapid' | 'basal'; minutesAgo: number; raw: string }
+  | { kind: 'insulin'; units: number; subType: 'rapid' | 'basal' | 'unspecified'; minutesAgo: number; raw: string }
   | { kind: 'carbs'; grams: number; label: string; minutesAgo: number; raw: string }
   | { kind: 'exercise'; minutes: number; label: string; minutesAgo: number; raw: string };
 
@@ -24,6 +24,7 @@ const CARBS_GRAMS = /(\d+(?:\.\d+)?)\s*(?:g|grams?)\b/i;
 const CARBS_WORD = /\b(?:carbs?|carbohydrates?)\s*(\d+(?:\.\d+)?)\b|\b(\d+(?:\.\d+)?)\s*carbs?\b/i;
 const MINUTES = /(\d+(?:\.\d+)?)\s*(minutes?|mins?|m|hours?|hrs?|h)\b/i;
 const BASAL_WORDS = /\b(basal|lantus|tresiba|glargine|levemir|degludec)\b/i;
+const RAPID_WORDS = /\b(rapid|bolus|humalog|novorapid|novolog|fiasp|apidra|lispro|aspart|glulisine)\b/i;
 const EXERCISE_WORDS = /\b(run|running|walk|walking|cycle|cycling|swim|swimming|gym|yoga|workout|exercise|cricket|football|dance|hike|jog|sport|sports)\b/i;
 
 function toMinutes(amount: number, unit: string): number {
@@ -37,6 +38,11 @@ function leftoverLabel(text: string): string {
 
 function parseSegment(segment: string): { entry?: QuickEntry; error?: string } {
   let rest = segment.trim();
+  // A substring match must never turn -2u, .5u or 2u 45g into a different record.
+  if (/[+−-]\s*\d|(?:^|[^\d])\.\d|\d\.(?!\d)/.test(rest)) {
+    return { error: `“${segment}”: use an unsigned number with digits on both sides of any decimal point.` };
+  }
+  const ambiguous = (remainder: string) => /\d|\bago\b/i.test(remainder);
   let minutesAgo = 0;
   const ago = rest.match(AGO);
   if (ago) {
@@ -45,6 +51,7 @@ function parseSegment(segment: string): { entry?: QuickEntry; error?: string } {
   } else if (/\bago\b/i.test(rest)) {
     return { error: `“${segment}”: the time was not understood. Use a form like “15m ago” or “1h ago”.` };
   }
+  if (ago && /\bago\b/i.test(rest)) return { error: `“${segment}”: enter only one time ago per entry.` };
   if (!rest) return { error: `“${segment}”: add what it was, such as 2u, 45g or run 30m.` };
   if (minutesAgo < 0 || minutesAgo > QUICK_ENTRY_LIMITS.minutesAgoMax) {
     return { error: `“${segment}”: the time must be within the last 24 hours.` };
@@ -52,15 +59,24 @@ function parseSegment(segment: string): { entry?: QuickEntry; error?: string } {
 
   const insulin = rest.match(INSULIN_UNITS);
   if (insulin) {
+    if (ambiguous(rest.replace(INSULIN_UNITS, ' ')) || /\b(carbs?|grams?|exercise|walk|run)\b/i.test(rest)) {
+      return { error: `“${segment}”: separate different records with commas.` };
+    }
     const units = Number(insulin[1]);
     if (!(units > 0) || units > QUICK_ENTRY_LIMITS.insulinMax) return { error: `“${segment}”: enter insulin between 0.1 and ${QUICK_ENTRY_LIMITS.insulinMax} units.` };
     if (!/^\d+(\.\d)?$/.test(insulin[1])) return { error: `“${segment}”: use at most one decimal place for units.` };
-    const subType = BASAL_WORDS.test(rest) ? 'basal' : 'rapid';
+    const descriptor = rest.replace(INSULIN_UNITS, ' ').replace(/\binsulin\b/gi, ' ').trim();
+    const basal = BASAL_WORDS.test(descriptor);
+    const rapid = RAPID_WORDS.test(descriptor);
+    const unknown = descriptor.replace(BASAL_WORDS, ' ').replace(RAPID_WORDS, ' ').trim();
+    if ((basal && rapid) || unknown) return { error: `“${segment}”: enter one insulin type (rapid or basal), or use the full log for other insulin types.` };
+    const subType = basal ? 'basal' : rapid ? 'rapid' : 'unspecified';
     return { entry: { kind: 'insulin', units, subType, minutesAgo, raw: segment } };
   }
 
   const grams = rest.match(CARBS_GRAMS) ?? rest.match(CARBS_WORD);
   if (grams) {
+    if (ambiguous(rest.replace(grams[0], ' '))) return { error: `“${segment}”: enter one carbohydrate amount per record.` };
     const value = Number(grams[1] ?? grams[2]);
     if (!(value >= 1) || value > QUICK_ENTRY_LIMITS.carbsMax) return { error: `“${segment}”: enter carbs between 1 and ${QUICK_ENTRY_LIMITS.carbsMax} g.` };
     return { entry: { kind: 'carbs', grams: value, label: leftoverLabel(rest), minutesAgo, raw: segment } };
@@ -69,6 +85,7 @@ function parseSegment(segment: string): { entry?: QuickEntry; error?: string } {
   const minutes = rest.match(MINUTES);
   if (EXERCISE_WORDS.test(rest) || minutes) {
     if (!minutes) return { error: `“${segment}”: add a duration, such as 30m or 1h.` };
+    if (ambiguous(rest.replace(MINUTES, ' '))) return { error: `“${segment}”: enter one activity duration per record.` };
     const value = toMinutes(Number(minutes[1]), minutes[2]);
     if (value < 1 || value > QUICK_ENTRY_LIMITS.exerciseMaxMinutes) return { error: `“${segment}”: enter activity between 1 and ${QUICK_ENTRY_LIMITS.exerciseMaxMinutes} minutes.` };
     const exerciseWord = rest.match(EXERCISE_WORDS)?.[0];
@@ -101,7 +118,7 @@ export function timestampFor(entry: Pick<QuickEntry, 'minutesAgo'>, now: number 
 
 export function describeEntry(entry: QuickEntry): string {
   const when = entry.minutesAgo === 0 ? 'now' : entry.minutesAgo < 60 ? `${entry.minutesAgo} min ago` : `${Math.round(entry.minutesAgo / 60 * 10) / 10} h ago`;
-  if (entry.kind === 'insulin') return `${entry.units} u ${entry.subType} insulin, ${when}`;
+  if (entry.kind === 'insulin') return `${entry.units} u ${entry.subType === 'unspecified' ? 'insulin (choose type)' : entry.subType + ' insulin'}, ${when}`;
   if (entry.kind === 'carbs') return `${entry.grams} g carbs${entry.label ? ` (${entry.label})` : ''}, ${when}`;
   return `${entry.minutes} min ${entry.label}, ${when}`;
 }
