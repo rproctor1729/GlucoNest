@@ -11,6 +11,14 @@ export interface ClinicalReview {
 
 export const HYPO_SOS_REVIEW: ClinicalReview = { status: 'pending' };
 
+// Fail closed: a status flag alone is not a clinical sign-off.
+export function isHypoSosApproved(review: ClinicalReview = HYPO_SOS_REVIEW): boolean {
+  if (review.status !== 'reviewed' || !review.reviewer?.trim() || !review.reviewedOn) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(review.reviewedOn)) return false;
+  const date = new Date(review.reviewedOn);
+  return Number.isFinite(date.getTime()) && date.getTime() <= Date.now() && date.toISOString().slice(0, 10) === review.reviewedOn;
+}
+
 export const HYPO_SOS_REVIEW_NOTICE =
   'This emergency guidance is awaiting review by a qualified clinician. Always follow your own care plan and your care team’s advice.';
 

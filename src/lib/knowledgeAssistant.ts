@@ -18,7 +18,7 @@ const EMERGENCY = /\b(unconscious|unresponsive|not responding|passed out|seizure
 const DOSE = /\b(how (much|many)\b.*\b(insulin|units?)|what (dose|dosage)|\bdose\b|\bdosage\b|\bunits? (should|do|to)\b|should i (take|inject|give|bolus)|correction (dose|bolus)|change my (ratio|basal|dose))\b/i;
 
 export const EMERGENCY_MESSAGE =
-  'This may be an emergency. Get urgent medical help now (in India call 112) and use the Hypo SOS guide. GlucoNest cannot assess an emergency. The lessons below are for reading afterwards, not for use during one.';
+  'This may be an emergency. Get urgent medical help now (in India call 112) or use your local emergency number. Hypo SOS provides an emergency contact shortcut. GlucoNest cannot assess an emergency. The lessons below are for reading afterwards, not for use during one.';
 export const DOSE_MESSAGE =
   'GlucoNest does not suggest insulin doses or changes to your plan. Your care team sets those. These lessons explain how the ideas work in general.';
 

@@ -9,6 +9,8 @@ import { translate } from '@/lib/i18n';
 export default function OnboardingDialog() {
   const {
     onboardingComplete,
+    isHypoModalOpen,
+    triggerHypoEmergency,
     completeOnboarding,
     language,
     glucoseUnit,
@@ -21,9 +23,9 @@ export default function OnboardingDialog() {
   const [understood, setUnderstood] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const modalRef = useModalFocus(!onboardingComplete);
+  const modalRef = useModalFocus(!onboardingComplete && !isHypoModalOpen);
 
-  if (onboardingComplete) return null;
+  if (onboardingComplete || isHypoModalOpen) return null;
 
   const t = (key: string) => translate(language, key);
 
@@ -63,6 +65,10 @@ export default function OnboardingDialog() {
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">{t('onboarding.subtitle')}</p>
           </header>
+
+          <button type="button" onClick={triggerHypoEmergency} className="sos-button" aria-label="Open Hypo SOS">
+            Hypo SOS
+          </button>
 
           <fieldset className="space-y-2">
             <legend className="text-xs font-semibold text-slate-700 dark:text-slate-200">

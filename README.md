@@ -24,7 +24,7 @@ The GitHub Actions workflow runs the same checks for pull requests and pushes to
 
 - Import CSV readings from the Devices & Data Sources section. Files must include a recognizable timestamp (or date) and glucose/value column; optional units may be `mg/dL` or `mmol/L`. CSV data is parsed locally and invalid rows are reported before import.
 - Create a 14-, 30-, or 90-day reading summary in Doctor report and use the browser's print dialog to save it as PDF. The report uses the saved target range and available, dated readings from the active personal data source.
-- **Privacy & Data** (`/#privacy`) exports backups (format version 2, optionally password-encrypted with AES-256-GCM via the Web Crypto API), restores version 1 and 2 backups with validation and duplicate detection, and deletes all personal data after typed confirmation. Sample records and Nightscout credentials or readings are never exported. A forgotten backup password cannot be recovered.
+- **Privacy & Data** (`/#privacy`) exports backups (format version 2, password-encrypted by default with AES-256-GCM via the Web Crypto API; plaintext requires explicit confirmation), restores version 1 and 2 backups with validation and duplicate detection, and deletes all personal data after typed confirmation. Sample records and Nightscout credentials or readings are never exported. A forgotten backup password cannot be recovered. Pre-restore safety copies are always encrypted and require a separate password, or may be explicitly skipped.
 - There is no cross-device caregiver-sharing feature. Health data is not placed in shareable URLs.
 
 The interface currently provides language selection and translations for key navigation, onboarding, and dashboard labels in English, Hindi, Tamil, Kannada, and Telugu; some detailed sections remain in English.
@@ -33,13 +33,13 @@ The interface currently provides language selection and translations for key nav
 
 The app stores user-entered records in browser local storage. Browser storage is unencrypted and can be cleared by the user or browser. JSON backups may contain sensitive health information; keep them private. Nightscout readings and credentials are only held in memory and are not included in backups. The service worker caches the app shell and static assets for offline access; it does not cache API responses.
 
-The `public/_headers` file provides security headers for static hosting providers that support the Cloudflare Pages `_headers` convention. Next.js deployments also receive matching response headers from `next.config.mjs`. Review the CSP if adding a new external integration. The current policy allows HTTPS connections to user-selected Nightscout hosts.
+Next.js response headers are configured in `next.config.mjs`. Verify they are preserved by the Cloudflare Worker. Review the CSP if adding a new external integration. The current policy allows HTTPS connections to user-selected Nightscout hosts.
 
 Nightscout status (Devices & Data Sources) shows connection state, last successful sync, latest reading time, data freshness (current up to 10 minutes, delayed up to 30, otherwise labelled as an old reading), available history and anything set aside (duplicates, invalid values, missing or future timestamps, out-of-order responses). Readings dated more than 5 minutes ahead of the device clock are ignored. Sample readings never replace missing personal readings.
 
 My Day shows a time-based greeting, the latest available reading with its source and freshness, selectable statistics (Today, 7, 14, 30 days, custom), a glucose chart with meal, insulin, activity and low-treatment markers, what you have logged today, and shortcuts into Quick Log. Statistics follow data-sufficiency rules (see `src/lib/metrics/periodStats.ts`): time in range needs at least 70% coverage, GMI needs 14+ days, and manual readings are shown as a share of recorded readings instead. The chart never draws across gaps in the data.
 
-Hypo SOS uses an elapsed-time (wall-clock) timer, can sound and vibrate where the browser supports it, and can be minimised to a small timer while you use the app. It cannot alert you if the browser is closed, suspended or the phone is locked. Its emergency wording is awaiting clinical review (`src/data/hypoSos.ts`).
+Hypo SOS currently provides emergency contact access only. Its guided workflow and wall-clock recheck timer remain disabled until a qualified clinician explicitly approves the content and supplies a reviewer name and review date in `src/data/hypoSos.ts`. The separate timer implementation is retained for that review; it is not a background emergency monitor.
 
 Offline mode is not a real-time glucose monitor. Emergency response should use the user's existing CGM alerts and care plan.
 

@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   images: { formats: ['image/avif', 'image/webp'] },
   // Preview servers must not overwrite the user's running development chunks.
   distDir: process.env.NODE_ENV === 'development'
@@ -15,7 +16,7 @@ const nextConfig = {
       "default-src 'self'",
       `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ''}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
+      "img-src 'self' data: blob:",
       "font-src 'self' data:",
       "connect-src 'self' https:",
       "worker-src 'self'",
@@ -41,6 +42,7 @@ const nextConfig = {
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ...(!development ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }] : []),
       ],
     }];
   },

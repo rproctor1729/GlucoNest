@@ -8,7 +8,7 @@ This checklist reduces risk. It is not legal advice and cannot guarantee that no
 
 - [x] **Check** The app does not calculate insulin doses or recommend units. Keep it that way: never add a bolus, correction, or dose calculator. Doing so would likely make the app a medical device in many jurisdictions. (Current state: education on ICR and correction factor only.)
 - [x] Footer and Legal page state it is educational self-tracking, not a medical device, and not a replacement for a care team.
-- [x] Hypo SOS shows "Cannot swallow safely, seizure, or unconscious? Nothing by mouth… Call emergency services."
+- [x] Hypo SOS provides emergency contact access while its draft clinical guidance and timer remain gated pending clinical review.
 - [ ] **Lawyer** Confirm whether the app, as shared with friends and later publicly, needs any CDSCO or other registration. Get written advice before promoting it.
 - [ ] **Clinician** Have a diabetes clinician review the hypo guidance (15 g rule, product examples, timings) and the knowledge hub before public release. Record the reviewer's name and date in the repo.
 
@@ -26,7 +26,7 @@ This checklist reduces risk. It is not legal advice and cannot guarantee that no
 
 ## 3. People shown in the app
 
-- [x] **Done (this PR)** The six team entries were marked `consent: true` while their stories were placeholders ("Add story here"), and one had the role "Hypo SOS advisor" with no evidence of that role. All entries are now `consent: false`, so the About team section is hidden. Nothing is published until each person consents in writing.
+- [x] **Done** Draft profiles were removed from the current source. Only complete, explicitly consented profiles may be published; keep drafts and consent records private. Existing public Git history is not rewritten by this change.
 - [ ] **Decide** Before publishing any team member: written consent for name, photo, role, diagnosis note and story; the person writes or approves their own text; roles must be true (do not describe anyone as an advisor or clinician unless they are one, and they agree to the wording).
 - [ ] **Decide** Photos of real people: only with written consent. Stock photos are used on the home page under the Unsplash and Pexels licences (see below); they must not imply endorsement.
 

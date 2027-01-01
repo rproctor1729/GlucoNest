@@ -51,7 +51,7 @@ Rules:
    - confirms no horizontal scroll (document.documentElement.scrollWidth <= window.innerWidth)
    - confirms no console errors
    - clicks each navigation item in the sidebar or bottom bar and confirms the section heading appears within 5 seconds
-   - opens the Hypo SOS modal, checks the timer starts after choosing a carb option, and closes it with Escape (while the timer is running, Escape minimises the dialog to a small timer pill instead; "I feel better / Close" stops and resets it)
+   - opens Hypo SOS, verifies the emergency contact and review notice are present, verifies no draft instructions or timer are available, and closes it with Escape
    - repeats the page load with reduced motion enabled and confirms the skeleton does not animate infinitely
    Run it and report the numbers in a table.
 
@@ -91,7 +91,7 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - [ ] Open the Doctor report: the printed or saved version has no sample data mixed with real data.
 
 **Safety**
-- [ ] Hypo SOS: the timer runs, the chime plays with the phone unmuted (note whether it works with the screen locked; it often will not).
+- [ ] Hypo SOS: emergency contact is available on mobile; draft instructions and timer remain unavailable pending clinician approval. Do not place a test emergency call.
 - [ ] Reminders: set one for two minutes; note whether it fires with the app open and with the phone locked (expected: open only).
 
 **Legal and content**

@@ -29,7 +29,6 @@ require.extensions['.css'] = (module, filename) => {
 const { featureCopy } = require(path.resolve('src/data/featureCopy.ts'));
 const { CARBOHYDRATE_DISCLAIMER } = require(path.resolve('src/data/disclaimers.ts'));
 const loaders = require(path.resolve('src/lib/featurePreviews.ts'));
-const { LOCAL_DATA_KEYS } = require(path.resolve('src/lib/localData.ts'));
 const { mockGlucoseReadings } = require(path.resolve('src/data/mockGlucose.ts'));
 const { initialMockMeals } = require(path.resolve('src/data/mockMeals.ts'));
 const { indianFoodDatabase } = require(path.resolve('src/data/indianFoods.ts'));
@@ -106,34 +105,21 @@ for (const name of ['dashboard', 'food']) {
   });
 }
 
-test('dashboard uses only today personal local logs, excludes future/demo, and sorts by time', () => {
-  const now = new Date(2026, 10, 9, 18);
-  const stamp = hour => new Date(2026, 10, 9, hour).toISOString();
-  const reading = (id, hour, value) => ({ id, timestamp: stamp(hour), timeLabel: `${hour}:00`, value, source: 'manual' });
-  const personalMeal = { ...initialMockMeals[0], id: 'personal', timestamp: stamp(12), isDemo: false };
-  const records = {
-    [LOCAL_DATA_KEYS.readings]: [reading('late', 16, 140), reading('early', 8, 90), reading('future', 20, 200)],
-    [LOCAL_DATA_KEYS.meals]: [personalMeal, initialMockMeals[1]],
-  };
-  const result = loaders.loadDashboardPreview({ getItem: key => JSON.stringify(records[key]) }, now);
-  assert.equal(result.sample, false);
-  assert.deepEqual(result.readings.map(reading => reading.id), ['early', 'late']);
-  assert.deepEqual(result.meals.map(meal => meal.id), ['personal']);
-  const empty = loaders.loadDashboardPreview({ getItem: () => null }, now);
-  assert.equal(empty.sample, true);
-  assert.equal(empty.readings, mockGlucoseReadings);
-  assert.equal(empty.meals, initialMockMeals);
-});
-
-test('dashboard never silently replaces inaccessible or malformed storage with sample values', () => {
-  assert.throws(() => loaders.loadDashboardPreview({ getItem: () => '{broken' }));
-  assert.throws(() => loaders.loadDashboardPreview({ getItem: () => JSON.stringify([{ value: 100 }]) }));
-  assert.throws(() => loaders.loadDashboardPreview({ getItem: () => { throw new Error('Storage denied'); } }));
-});
-
-test('dashboard shows personal meals without inventing missing glucose readings', async () => {
-  const view = await mount('dashboard', { load: () => ({ readings: [], meals: [initialMockMeals[0]], sample: false }) });
+test('dashboard uses sample data without looking at personal browser storage', () => {
+  const previousWindow = global.window;
   try {
+    global.window = { get localStorage() { throw new Error('Public preview must not access storage'); } };
+    const result = loaders.loadDashboardPreview();
+    assert.equal(result.sample, true);
+    assert.equal(result.readings, mockGlucoseReadings);
+    assert.equal(result.meals, initialMockMeals);
+  } finally { global.window = previousWindow; }
+});
+
+test('dashboard labels sample meals even without sample glucose readings', async () => {
+  const view = await mount('dashboard', { load: () => ({ readings: [], meals: [initialMockMeals[0]], sample: true }) });
+  try {
+    assert.ok(document.body.textContent.includes(featureCopy.sample));
     assert.ok(document.body.textContent.includes(featureCopy.noReadings));
     assert.equal(document.querySelector('polyline'), null);
     assert.ok(document.body.textContent.includes(initialMockMeals[0].name));

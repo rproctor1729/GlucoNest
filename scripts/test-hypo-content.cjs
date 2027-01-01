@@ -14,6 +14,12 @@ const text = JSON.stringify([c.FAST_CARB_OPTIONS, c.FAST_CARB_AMOUNT_NOTE, c.SEV
 test('emergency content is marked as awaiting clinician review', () => {
   assert.equal(c.HYPO_SOS_REVIEW.status, 'pending');
   assert.equal(c.HYPO_SOS_REVIEW.reviewer, undefined);
+  assert.equal(c.isHypoSosApproved(), false);
+  assert.equal(c.isHypoSosApproved({ status: 'reviewed' }), false);
+  assert.equal(c.isHypoSosApproved({ status: 'reviewed', reviewer: ' ', reviewedOn: '2026-12-01' }), false);
+  assert.equal(c.isHypoSosApproved({ status: 'reviewed', reviewer: 'Example reviewer', reviewedOn: '2026-02-30' }), false);
+  assert.equal(c.isHypoSosApproved({ status: 'reviewed', reviewer: 'Example reviewer', reviewedOn: '9999-01-01' }), false);
+  assert.equal(c.isHypoSosApproved({ status: 'reviewed', reviewer: 'Example reviewer', reviewedOn: '2020-01-01' }), true);
   assert.match(c.HYPO_SOS_REVIEW_NOTICE, /awaiting review by a qualified clinician/);
 });
 
