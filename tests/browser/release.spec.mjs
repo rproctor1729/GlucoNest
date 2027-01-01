@@ -4,7 +4,12 @@ import { completeOnboarding, noHorizontalOverflow, assertAccessibility, recordPa
 
 test('home, My Day, emergency boundary, keyboard dialogs and doctor-report navigation', async ({ page }) => {
   const errors = recordPageErrors(page);
-  await page.goto('/#home');
+  const response = await page.goto('/#home');
+  // Guard against an HTTP-only preview or a weakened production CSP. WebKit
+  // upgrades subresource requests to HTTPS when this directive is present.
+  expect(new URL(page.url()).protocol).toBe('https:');
+  expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
+  expect(await response.headerValue('content-security-policy')).toContain('upgrade-insecure-requests');
   await expect(page.getByRole('heading', { name: 'Everyday life with type 1 diabetes.' })).toBeVisible();
   await noHorizontalOverflow(page);
   await assertAccessibility(page);
@@ -122,7 +127,11 @@ test('offline shell works after a controlled online load', async ({ page, contex
   await page.goto('/#home');
   const home = page.getByRole('heading', { name: 'Everyday life with type 1 diabetes.' });
   await expect(home).toBeVisible();
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Fail with a useful bounded assertion if TLS or registration is broken,
+  // rather than leaving serviceWorker.ready pending until the test times out.
+  await expect.poll(() => page.evaluate(async () =>
+    Boolean((await navigator.serviceWorker.getRegistration())?.active)
+  )).toBe(true);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   // Warm the app shell and bundles through the controlling service worker.
   await page.reload();

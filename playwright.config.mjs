@@ -3,9 +3,16 @@ import { defineConfig, devices } from '@playwright/test';
 const localBrowser = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 const chromium = {
   browserName: 'chromium',
-  ...(localBrowser ? { launchOptions: { executablePath: localBrowser } } : {}),
+  launchOptions: {
+    // Chromium's service-worker loader does not inherit context-level
+    // ignoreHTTPSErrors. This test browser only visits the local HTTPS Worker.
+    args: ['--ignore-certificate-errors'],
+    ...(localBrowser ? { executablePath: localBrowser } : {}),
+  },
 };
-const origin = 'http://127.0.0.1:3094';
+// WebKit applies the production CSP's upgrade-insecure-requests to loopback
+// assets too. Test the real security policy over HTTPS, as on Cloudflare.
+const origin = 'https://127.0.0.1:3094';
 const releaseSpecs = ['**/release.spec.mjs', '**/chart.spec.mjs'];
 
 export default defineConfig({
@@ -19,6 +26,8 @@ export default defineConfig({
   outputDir: 'test-results',
   use: {
     baseURL: origin,
+    // Accept Wrangler's ephemeral local certificate in test contexts only.
+    ignoreHTTPSErrors: true,
     colorScheme: 'light',
     reducedMotion: 'reduce',
     acceptDownloads: true,
@@ -33,8 +42,9 @@ export default defineConfig({
     { name: 'webkit-mobile', testMatch: releaseSpecs, use: { ...devices['iPhone 13'], browserName: 'webkit' } },
   ],
   webServer: {
-    command: 'npm run preview:worker -- --local --ip 127.0.0.1 --port 3094 --inspector-ip 127.0.0.1 --inspector-port 3095',
+    command: 'npm run preview:worker -- --local --local-protocol https --ip 127.0.0.1 --port 3094 --inspector-ip 127.0.0.1 --inspector-port 3095',
     url: origin,
+    ignoreHTTPSErrors: true,
     reuseExistingServer: false,
     timeout: 90_000,
     env: { WRANGLER_SEND_METRICS: 'false' },
