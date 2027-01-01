@@ -7,6 +7,8 @@ import {
   DEFAULT_REMINDER_SETTINGS,
   LocalReminderSettings,
   readReminderSettings,
+  REMINDER_CHANGE_EVENT,
+  REMINDER_STORAGE_KEY,
   writeReminderSettings,
 } from '@/lib/reminders';
 
@@ -26,17 +28,30 @@ export default function ReminderSettings() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = readReminderSettings(setError);
-      setSettings(saved);
-      setSensorDate(toLocalDateTimeValue(saved.sensorChangeAt));
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Reminder settings could not be loaded.');
-    }
+    const refresh = () => {
+      try {
+        const saved = readReminderSettings(setError);
+        setSettings(saved);
+        setSensorDate(toLocalDateTimeValue(saved.sensorChangeAt));
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : 'Reminder settings could not be loaded.');
+      }
+    };
+    const receiveStorage = (event: StorageEvent) => {
+      if (event.key === REMINDER_STORAGE_KEY || event.key === null) refresh();
+    };
+    refresh();
+    window.addEventListener(REMINDER_CHANGE_EVENT, refresh);
+    window.addEventListener('storage', receiveStorage);
+    return () => {
+      window.removeEventListener(REMINDER_CHANGE_EVENT, refresh);
+      window.removeEventListener('storage', receiveStorage);
+    };
   }, []);
 
   const save = (next: LocalReminderSettings) => {
     try {
+      readReminderSettings(message => { throw new Error(message); });
       writeReminderSettings(next);
       setSettings(next);
       setError(null);

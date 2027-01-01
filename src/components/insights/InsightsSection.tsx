@@ -32,9 +32,10 @@ export default function InsightsSection() {
   ];
 
   const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-    else setActiveSection('devices');
+    if (id === 'doctor-report') { setActiveSection('report'); return; }
+    const hash = '#devices#data-sources';
+    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    window.dispatchEvent(new window.Event('hashchange'));
   };
 
   return (

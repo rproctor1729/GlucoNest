@@ -1,4 +1,6 @@
 import type { NoteLogEntry } from '../../types';
+import { isQuestionList, type AppointmentQuestion } from '../appointment/prep';
+import { isKitList, type KitItem } from '../kit/kit';
 import {
   createLocalDataBackup,
   isArrayOf,
@@ -7,8 +9,8 @@ import {
   type LocalDataBackup,
 } from '../localData';
 
-/** Version written by this release. Version 1 backups remain importable. */
-export const BACKUP_SCHEMA_VERSION = 2;
+/** Version written by this release. Versions 1 and 2 remain importable. */
+export const BACKUP_SCHEMA_VERSION = 3;
 export const MIN_GLUCOSE_MG_DL = 20;
 export const MAX_GLUCOSE_MG_DL = 600;
 /** Records dated further than this past "now" are treated as suspect. */
@@ -27,10 +29,41 @@ export interface BackupV2 {
   notes: NoteLogEntry[];
 }
 
+export interface BackupExtras {
+  appointmentQuestions: AppointmentQuestion[];
+  kit: KitItem[];
+  targetRange: { low: number; high: number };
+}
+
+export interface BackupV3 extends Omit<BackupV2, 'schemaVersion' | 'recordCounts'> {
+  schemaVersion: 3;
+  extras: BackupExtras;
+  recordCounts: Record<keyof BackupData | 'notes' | 'appointmentQuestions' | 'kit', number>;
+}
+
+export function isBackupTargetRange(value: unknown): value is BackupExtras['targetRange'] {
+  return isObject(value) && typeof value.low === 'number' && typeof value.high === 'number' &&
+    Number.isFinite(value.low) && Number.isFinite(value.high) &&
+    value.low >= 20 && value.high <= 400 && value.low < value.high;
+}
+
+export function createBackupV3(data: BackupData, notes: readonly NoteLogEntry[], extras: BackupExtras): BackupV3 {
+  if (!isQuestionList(extras.appointmentQuestions) || !isKitList(extras.kit) || !isBackupTargetRange(extras.targetRange)) {
+    throw new Error('Saved appointment, kit or range data could not be included. Check your records before exporting.');
+  }
+  const base = createBackupV2(data, notes);
+  return {
+    ...base, schemaVersion: 3, extras,
+    recordCounts: { ...base.recordCounts, appointmentQuestions: extras.appointmentQuestions.length, kit: extras.kit.length },
+  };
+}
+
 export interface ParsedBackup {
   /** Normalised to the shape the app already imports. */
   backup: LocalDataBackup;
-  sourceVersion: 1 | 2;
+  sourceVersion: 1 | 2 | 3;
+  /** Older formats have no extra collections or range setting. */
+  extras?: BackupExtras;
   /** Timeline notes from the file (empty for older backups). */
   notes: NoteLogEntry[];
   /** Human-readable notes about records that were excluded or look unusual. */
@@ -54,7 +87,7 @@ export function createBackupV2(data: BackupData, notes: readonly NoteLogEntry[] 
     app: 'GlucoNest',
     schemaVersion: 2,
     exportedAt: base.exportedAt,
-    recordCounts: { ...countRecords(base.data), notes: notes.length },
+    recordCounts: { ...countRecords(base.data), notes: notes.filter(note => !note.isDemo).length },
     data: base.data,
     notes: notes.filter((note) => !note.isDemo),
   };
@@ -65,7 +98,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Validates a v1 or v2 backup. Throws a user-readable Error for files that are
+ * Validates a v1, v2 or v3 backup. Throws a user-readable Error for files that are
  * not backups, are from a newer app version, or contain invalid records.
  * Glucose values outside 20-600 mg/dL are excluded and reported, and future-dated
  * records are kept but reported, so nothing is silently discarded.
@@ -80,11 +113,11 @@ export function parseBackup(value: unknown, now: number = Date.now()): ParsedBac
       `This backup was created by a newer version of GlucoNest (format ${version}). Update the app, then try again. No data was imported.`
     );
   }
-  if (version !== 1 && version !== 2) {
+  if (version !== 1 && version !== 2 && version !== 3) {
     throw new Error('This file is not a supported GlucoNest data backup.');
   }
 
-  // v2 adds only metadata, so both versions share the v1 record validators.
+  // All versions share the v1 core record validators.
   const parsed = parseLocalDataBackup({ ...value, schemaVersion: 1 });
   const warnings: string[] = [];
 
@@ -94,6 +127,15 @@ export function parseBackup(value: unknown, now: number = Date.now()): ParsedBac
       throw new Error('This backup contains invalid note records. No data was imported.');
     }
     notes = value.notes;
+  }
+
+  let extras: BackupExtras | undefined;
+  if (version === 3) {
+    if (!isObject(value.extras) || !isQuestionList(value.extras.appointmentQuestions) ||
+        !isKitList(value.extras.kit) || !isBackupTargetRange(value.extras.targetRange)) {
+      throw new Error('This backup contains invalid appointment questions, kit items or target range. No data was imported.');
+    }
+    extras = { appointmentQuestions: value.extras.appointmentQuestions, kit: value.extras.kit, targetRange: value.extras.targetRange };
   }
 
   const validReadings = parsed.data.manualReadings.filter(
@@ -112,6 +154,7 @@ export function parseBackup(value: unknown, now: number = Date.now()): ParsedBac
     ...parsed.data.meals,
     ...parsed.data.insulinLogs,
     ...parsed.data.activityLogs,
+    ...notes,
   ].filter((record) => Date.parse(record.timestamp) > limit).length;
   if (futureDated > 0) {
     warnings.push(
@@ -119,10 +162,10 @@ export function parseBackup(value: unknown, now: number = Date.now()): ParsedBac
     );
   }
 
-  if (version === 2 && isObject(value.recordCounts)) {
+  if (version >= 2 && isObject(value.recordCounts)) {
     const stated = value.recordCounts;
-    const actual = countRecords(parsed.data);
-    const mismatch = (Object.keys(actual) as (keyof BackupData)[]).some(
+    const actual = { ...countRecords(parsed.data), notes: notes.length, ...(extras ? { appointmentQuestions: extras.appointmentQuestions.length, kit: extras.kit.length } : {}) };
+    const mismatch = (Object.keys(actual) as (keyof typeof actual)[]).some(
       (key) => typeof stated[key] === 'number' && stated[key] !== actual[key]
     );
     if (mismatch) {
@@ -134,6 +177,7 @@ export function parseBackup(value: unknown, now: number = Date.now()): ParsedBac
     backup: { ...parsed, data: { ...parsed.data, manualReadings: validReadings } },
     sourceVersion: version,
     notes,
+    extras,
     warnings,
   };
 }

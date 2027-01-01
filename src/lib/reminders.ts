@@ -42,5 +42,5 @@ export function readReminderSettings(reportError: (message: string) => void = co
 
 export function writeReminderSettings(settings: LocalReminderSettings): void {
   window.localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(settings));
-  window.dispatchEvent(new Event(REMINDER_CHANGE_EVENT));
+  window.dispatchEvent(new window.Event(REMINDER_CHANGE_EVENT));
 }

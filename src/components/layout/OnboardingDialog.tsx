@@ -2,7 +2,7 @@
 
 import { useModalFocus } from '@/components/common/useModalFocus';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { translate } from '@/lib/i18n';
 
@@ -22,6 +22,13 @@ export default function OnboardingDialog() {
   const [connectDataSource, setConnectDataSource] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!onboardingComplete) {
+      setTargetLow(String(savedRange.low));
+      setTargetHigh(String(savedRange.high));
+    }
+  }, [onboardingComplete, savedRange.low, savedRange.high]);
 
   const modalRef = useModalFocus(!onboardingComplete && !isHypoModalOpen);
 

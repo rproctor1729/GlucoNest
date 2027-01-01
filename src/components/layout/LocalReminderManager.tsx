@@ -9,9 +9,10 @@ import {
 
 export default function LocalReminderManager() {
   const [message, setMessage] = useState<string | null>(null);
-  const handledDueTimes = useRef(new Set<string>());
+  const handledDueTimes = useRef<{ glucose?: string; sensor?: string }>({});
 
   useEffect(() => {
+    let dismissTimer: number | undefined;
     const check = () => {
       try {
         const settings = readReminderSettings(setMessage);
@@ -19,10 +20,10 @@ export default function LocalReminderManager() {
         const dueGlucose = settings.glucoseCheckEnabled &&
           settings.nextGlucoseAt &&
           Date.parse(settings.nextGlucoseAt) <= now &&
-          !handledDueTimes.current.has(settings.nextGlucoseAt);
+          handledDueTimes.current.glucose !== settings.nextGlucoseAt;
         const dueSensor = settings.sensorChangeAt &&
           Date.parse(settings.sensorChangeAt) <= now &&
-          !handledDueTimes.current.has(settings.sensorChangeAt);
+          handledDueTimes.current.sensor !== settings.sensorChangeAt;
         if (!dueGlucose && !dueSensor) return;
 
         const alerts = [
@@ -31,11 +32,11 @@ export default function LocalReminderManager() {
         ].filter(Boolean);
         const nextSettings = { ...settings };
         if (dueGlucose) {
-          handledDueTimes.current.add(settings.nextGlucoseAt as string);
+          handledDueTimes.current.glucose = settings.nextGlucoseAt as string;
           nextSettings.nextGlucoseAt = new Date(now + settings.intervalHours * 60 * 60 * 1000).toISOString();
         }
         if (dueSensor) {
-          handledDueTimes.current.add(settings.sensorChangeAt as string);
+          handledDueTimes.current.sensor = settings.sensorChangeAt as string;
           nextSettings.sensorChangeAt = null;
         }
 
@@ -49,7 +50,8 @@ export default function LocalReminderManager() {
           }
         }
         writeReminderSettings(nextSettings);
-        window.setTimeout(() => setMessage(null), 20000);
+        window.clearTimeout(dismissTimer);
+        dismissTimer = window.setTimeout(() => setMessage(null), 20000);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : 'Local reminder could not be checked.');
       }
@@ -60,6 +62,7 @@ export default function LocalReminderManager() {
     window.addEventListener(REMINDER_CHANGE_EVENT, check);
     return () => {
       window.clearInterval(timer);
+      window.clearTimeout(dismissTimer);
       window.removeEventListener(REMINDER_CHANGE_EVENT, check);
     };
   }, []);

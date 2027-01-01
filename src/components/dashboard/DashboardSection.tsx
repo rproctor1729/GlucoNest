@@ -7,7 +7,7 @@ import { convertGlucose, formatUnitLabel, getTrendSymbol, getGlucoseStatus } fro
 import { translate } from '@/lib/i18n';
 import { getReadingWindow } from '@/utils/chartWindow';
 import TodayCard from './TodayCard';
-import GlucoseDialGauge from './GlucoseDialGauge';
+import GlucoseReadingDisplay from './GlucoseReadingDisplay';
 import OneTapLogModal from './OneTapLogModal';
 import ReportGlucoseProfile from '@/components/report/ReportGlucoseProfile';
 import { calculateAgpProfile } from '@/utils/agp';
@@ -143,9 +143,9 @@ export default function DashboardSection() {
         <div className={styles.sourceBar}>
           <div className={styles.sourceIdentity}><span className={styles.sourceIcon + ' bg-nest-50 text-nest-700 dark:bg-nest-950 dark:text-nest-300'}><Database size={18} /></span><div><span className={styles.sourceLabel + (dataSource === 'demo' ? ' text-amber-800 dark:text-amber-300' : ' text-nest-700 dark:text-nest-300')}>{dataSource === 'demo' ? 'EXPLORING SAMPLE DATA' : isNightscoutConnected ? 'NIGHTSCOUT · READ ONLY' : 'YOUR MANUAL READINGS'}</span><p className="text-slate-500 dark:text-slate-400">{dataSource === 'demo' ? 'A preview of your day. Personal logs stay separate.' : isNightscoutConnected ? 'Last fetched: ' + (lastSuccessfulFetch ? new Date(lastSuccessfulFetch).toLocaleString() : 'Not yet') : 'Your own readings, recorded in this browser.'}</p></div></div>
           <div className={styles.sourceActions}>
-            {dataSource === 'demo' && <button type="button" className={styles.quietButton + ' text-slate-500 dark:text-slate-400'} onClick={resetDemoData}><RotateCcw size={14} /><span>Reset sample</span></button>}
-            {isNightscoutConnected && <button type="button" className={styles.quietButton + ' text-slate-600 dark:text-slate-300'} onClick={() => void refreshNightscout()} disabled={connectionStatus === 'fetching'}><RefreshCw size={14} /><span>{connectionStatus === 'fetching' ? 'Refreshing…' : 'Refresh'}</span></button>}
-            <button type="button" className={styles.quietButton + ' text-slate-600 dark:text-slate-300'} onClick={() => setIsOneTapModalOpen(true)}><Plus size={14} /><span>Quick add</span></button>
+            {dataSource === 'demo' && <button type="button" className={styles.quietButton + ' text-slate-500 dark:text-slate-400'} aria-label="Reset sample" onClick={resetDemoData}><RotateCcw size={14} /><span>Reset sample</span></button>}
+            {isNightscoutConnected && <button type="button" className={styles.quietButton + ' text-slate-600 dark:text-slate-300'} aria-label="Refresh Nightscout readings" onClick={() => void refreshNightscout()} disabled={connectionStatus === 'fetching'}><RefreshCw size={14} /><span>{connectionStatus === 'fetching' ? 'Refreshing…' : 'Refresh'}</span></button>}
+            <button type="button" className={styles.quietButton + ' text-slate-600 dark:text-slate-300'} aria-label="Quick add" onClick={() => setIsOneTapModalOpen(true)}><Plus size={14} /><span>Quick add</span></button>
             <button type="button" className={styles.dataButton + ' text-nest-800 bg-nest-100 hover:bg-nest-200 dark:text-nest-200 dark:bg-nest-900 dark:hover:bg-nest-800'} onClick={() => setActiveSection('devices')}><span>{dataSource === 'demo' ? 'Connect your data' : 'Manage data source'}</span><ArrowUpRight size={16} /></button>
           </div>
         </div>
@@ -153,27 +153,24 @@ export default function DashboardSection() {
 
         {currentReading ? <>
           <div className={styles.snapshotGrid}>
-            <div className={styles.spotlight}>
-              <div className={styles.spotlightTop}><span>{dataSource === 'demo' ? 'LATEST SAMPLE READING' : translate(language, 'dashboard.current')}</span><Activity size={23} strokeWidth={1.4} /></div>
-              <GlucoseDialGauge
+            <div className={styles.spotlight + ' bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100'}>
+              <div className={styles.spotlightTop}><span>{dataSource === 'demo' ? 'Latest sample reading' : readingIsStale ? 'Old glucose reading' : 'Latest available reading'}</span><Activity size={23} strokeWidth={1.4} /></div>
+              <GlucoseReadingDisplay
                 value={currentReading.value}
                 unit={glucoseUnit}
                 status={status ?? 'in-range'}
                 trend={trend}
-                targetLow={targetRange.low}
-                targetHigh={targetRange.high}
-                timeLabel={latestReadingTime}
                 isStale={readingIsStale}
               />
               <div className={styles.readingTimestamp}><span>{dataSource === 'demo' ? 'Illustrative sample data' : 'Latest available reading'}</span><span>{readingIsStale ? 'OLD READING' : dataSource === 'demo' ? 'SAMPLE' : freshness.level === 'delayed' ? 'DELAYED' : 'LATEST AVAILABLE'}</span></div>
             </div>
             <div className={styles.rangePanel}>
-              <div className={styles.rangeHeading}><div><p className={styles.eyebrow + ' text-slate-500 dark:text-slate-400'}>ABOUT THIS READING</p><h2>Latest available reading</h2></div></div>
+              <div className={styles.rangeHeading}><h2>Reading details</h2></div>
               <dl className="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Recorded</dt><dd className="font-medium text-slate-900 dark:text-white">{latestReadingTime}</dd></div>
                 <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Data source</dt><dd className="font-medium text-slate-900 dark:text-white">{sourceName}</dd></div>
                 <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Freshness</dt><dd className="font-medium text-slate-900 dark:text-white">{dataSource === 'demo' ? 'Sample data' : freshness.label}</dd></div>
-                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Trend</dt><dd className="font-medium text-slate-900 dark:text-white">{trend ? `${trend} ${currentReading.trend}` : 'Not provided by this source'}</dd></div>
+                <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Trend</dt><dd className="font-medium text-slate-900 dark:text-white">{trend ? `${trend.symbol} ${trend.text}` : 'Not provided by this source'}</dd></div>
                 <div><dt className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Your target range</dt><dd className="font-medium text-slate-900 dark:text-white">{targetLow}–{targetHigh} {formatUnitLabel(glucoseUnit)}</dd></div>
               </dl>
               {readingIsStale && <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">This is an old reading and not your current glucose. Check your meter or CGM.</p>}
@@ -186,7 +183,6 @@ export default function DashboardSection() {
       {currentReading && <div className={`${styles.chartPanel} border-slate-100 dark:border-slate-800`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <p className={styles.eyebrow + ' text-nest-600 dark:text-nest-300'}>YOUR DAY, IN PERSPECTIVE</p>
             <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
               {isNightscoutConnected ? 'Nightscout glucose history' : dataSource === 'manual' ? 'Manual glucose history' : 'Glucose through the day'}
             </h2>

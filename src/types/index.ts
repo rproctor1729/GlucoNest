@@ -11,7 +11,6 @@ export type NavigationSection =
   | 'quick-log'
   | 'insights'
   | 'food-library'
-  | 'learn-community'
   | 'knowledge-hub'
   | 't1d-essentials'
   | 'go-to-doctors'
@@ -21,20 +20,6 @@ export type NavigationSection =
   | 'privacy'
   | 'legal'
   | 'report';
-
-export interface PatternInsight {
-  id: string;
-  title: string;
-  eyebrow: string;
-  observation: string;
-  encouragementAdvice: string;
-  impactMetric: string;
-  category: 'meal' | 'timing' | 'exercise' | 'sleep' | 'weekend';
-  confidence: number;
-  relatedFoodOrHabit: string;
-  historicalContext?: string;
-  isDemo?: boolean;
-}
 
 export interface EducationalGuide {
   hubCategory?: string;
@@ -51,14 +36,4 @@ export interface EducationalGuide {
     heading: string;
     content: string;
   }[];
-}
-
-export interface DoctorReportConfig {
-  periodDays: 14 | 30 | 90;
-  patientName: string;
-  targetRangeLow: number;
-  targetRangeHigh: number;
-  includeInsulinDoses: boolean;
-  includeMealCorrelations: boolean;
-  includeDayOverlay: boolean;
 }

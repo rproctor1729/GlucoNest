@@ -45,6 +45,6 @@ test('React Bits integration server-renders all photographs with only the first 
   assert.match(first, /insulin\.jpg/);
   assert.match(first, /checking\.jpg/);
   assert.match(first, /meter\.jpg/);
-  assert.match(first, /Illustrative reading/);
+  assert.doesNotMatch(first, /Illustrative reading|THE UNICORN MOMENT/);
   assert.match(first, /var\(--hero-carousel-ratio\)/);
 });

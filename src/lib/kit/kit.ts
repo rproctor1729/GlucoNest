@@ -42,11 +42,16 @@ export function isKitItem(value: unknown): value is KitItem {
     (v.expiry === undefined || (typeof v.expiry === 'string' && isValidDate(v.expiry)));
 }
 
+export function isKitList(value: unknown): value is KitItem[] {
+  return Array.isArray(value) && value.length <= MAX_KIT_ITEMS &&
+    value.every(isKitItem) && new Set(value.map(item => item.id)).size === value.length;
+}
+
 export function parseKit(raw: string | null): { ok: true; items: KitItem[] } | { ok: false } {
   if (raw === null) return { ok: true, items: [] };
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length > MAX_KIT_ITEMS || !parsed.every(isKitItem)) return { ok: false };
+    if (!isKitList(parsed)) return { ok: false };
     return { ok: true, items: parsed };
   } catch {
     return { ok: false };

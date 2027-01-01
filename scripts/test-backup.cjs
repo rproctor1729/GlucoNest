@@ -46,7 +46,7 @@ test('v1 backups remain importable', () => {
 });
 
 test('newer, foreign and invalid files are rejected with clear messages', () => {
-  assert.throws(() => format.parseBackup({ app: 'GlucoNest', schemaVersion: 3 }), /newer version/);
+  assert.throws(() => format.parseBackup({ app: 'GlucoNest', schemaVersion: 4 }), /newer version/);
   assert.throws(() => format.parseBackup({ app: 'Other', schemaVersion: 2 }), /not a supported/);
   assert.throws(() => format.parseBackup(null), /not a supported/);
   assert.throws(() => format.parseBackup({ app: 'GlucoNest', schemaVersion: 2, exportedAt: '2026-11-01T00:00:00Z', data: { ...empty, meals: [{ id: 'x' }] } }), /invalid records/);
@@ -98,4 +98,27 @@ test('duplicates under a different id are dropped; same-id updates are kept', ()
   assert.deepEqual(data.manualReadings.map((r) => r.id), ['csv-1', 'bk-2']);
   assert.equal(duplicates.manualReadings, 2);
   assert.equal(duplicates.total, 2);
+});
+
+test('v3 backups round-trip questions, kit and target range without losing compatibility', async () => {
+  const extras = {
+    appointmentQuestions: [{ id: 'q1', text: 'Synthetic question', createdAt: '2026-11-01T12:00:00Z' }],
+    kit: [{ id: 'k1', label: 'Synthetic item', packed: true, expiry: '2027-05-01' }],
+    targetRange: { low: 80, high: 170 },
+  };
+  const backup = format.createBackupV3(empty, [], extras);
+  assert.equal(backup.schemaVersion, 3);
+  assert.equal(backup.recordCounts.kit, 1);
+  assert.equal(backup.recordCounts.appointmentQuestions, 1);
+  const encrypted = await crypto.encryptBackup(JSON.stringify(backup), 'synthetic password');
+  const restored = format.parseBackup(JSON.parse(await crypto.decryptBackup(encrypted, 'synthetic password')));
+  assert.deepEqual(restored.extras, extras);
+  assert.equal(format.parseBackup(format.createBackupV2(empty)).extras, undefined);
+  for (const invalid of [
+    { ...extras, kit: [{ id: 'bad', label: 'invalid', packed: 'true' }] },
+    { ...extras, appointmentQuestions: [...extras.appointmentQuestions, ...extras.appointmentQuestions] },
+    { ...extras, targetRange: { low: 180, high: 80 } },
+  ]) {
+    assert.throws(() => format.parseBackup({ ...backup, extras: invalid }), /invalid appointment/);
+  }
 });

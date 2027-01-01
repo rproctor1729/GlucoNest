@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useModalFocus } from '@/components/common/useModalFocus';
 import { useApp } from '@/context/AppContext';
 import { X, Utensils, Syringe, Activity, Check, Plus, Sparkles } from 'lucide-react';
 import { parseQuickEntry, timestampFor, describeEntry, activityTypeFor, type QuickEntry, type QuickEntryResult } from '@/utils/quickEntry';
@@ -52,6 +53,7 @@ export default function OneTapLogModal() {
     }
   }, [isOneTapModalOpen]);
 
+  const dialogRef = useModalFocus(isOneTapModalOpen, () => setIsOneTapModalOpen(false));
   if (!isOneTapModalOpen) return null;
 
   const handleInstantLog = (
@@ -218,15 +220,15 @@ export default function OneTapLogModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+    <div className="print:hidden fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-4 bg-slate-900/60 animate-fadeIn">
       <div
-        className="w-full max-w-lg bg-white dark:bg-[#0f1723] text-slate-900 dark:text-slate-100 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden flex flex-col"
+        ref={dialogRef} tabIndex={-1} className="w-full max-w-lg max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain bg-white dark:bg-[#0f1723] text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xl flex flex-col"
         role="dialog"
         aria-modal="true"
         aria-labelledby="one-tap-title"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+        <div className="shrink-0 px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-nest-500"></span>
@@ -248,7 +250,7 @@ export default function OneTapLogModal() {
         </div>
 
         {/* Typed quick entry: review first, then save */}
-        <div className="p-3 border-b border-slate-100 dark:border-slate-800/80">
+        <div className="shrink-0 p-3 border-b border-slate-100 dark:border-slate-800/80">
           <form onSubmit={reviewTyped} className="space-y-2">
             <label htmlFor="quick-entry-text" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Type a quick entry
@@ -305,7 +307,7 @@ export default function OneTapLogModal() {
         </div>
 
         {/* Tab Switcher */}
-        <div className="p-3 bg-slate-50 dark:bg-[#0f161e] border-b border-slate-100 dark:border-slate-800/80 grid grid-cols-3 gap-2">
+        <div className="shrink-0 p-3 bg-slate-50 dark:bg-[#0f161e] border-b border-slate-100 dark:border-slate-800/80 grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => { setActiveTab('carbs'); setPendingInsulin(null); }}
@@ -353,7 +355,7 @@ export default function OneTapLogModal() {
         )}
 
         {/* Tab Content */}
-        <div className="p-5 space-y-5">
+        <div className="shrink-0 p-4 sm:p-5 space-y-5">
           {activeTab === 'carbs' && (
             <div>
               <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">
@@ -444,7 +446,7 @@ export default function OneTapLogModal() {
               <p className="text-xs text-slate-600 dark:text-slate-300">Enter the insulin amount you already took using the custom entry below.</p>
 
               {pendingInsulin && (
-                <div role="alertdialog" aria-label="Confirm insulin dose" className="mt-4 p-3.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 space-y-3">
+                <div role="region" aria-label="Confirm insulin dose" className="mt-4 p-3.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 space-y-3">
                   <p className="text-xs text-amber-900 dark:text-amber-200">
                     Confirm you gave <strong className="font-mono">{pendingInsulin.units}u</strong>. Select the insulin type you actually used. This only records the dose; it does not calculate one.
                   </p>
@@ -523,7 +525,7 @@ export default function OneTapLogModal() {
                 }
                 value={customValue}
                 onChange={(e) => setCustomValue(e.target.value)}
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-nest-500/50"
+                className="min-w-0 flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-nest-500/50"
               />
               <button
                 type="submit"
@@ -545,7 +547,7 @@ export default function OneTapLogModal() {
         </div>
 
         {/* Footer info */}
-        <div className="px-5 py-3 bg-slate-50 dark:bg-[#0f161e] border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="shrink-0 px-5 py-3 bg-slate-50 dark:bg-[#0f161e] border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400">
           Logs are saved in this browser. Insulin doses need confirmation before they are recorded.
         </div>
       </div>
