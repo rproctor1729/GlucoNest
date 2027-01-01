@@ -174,8 +174,7 @@ test('offline shell works after a controlled online load', async ({ page, contex
   // Wait for the app's own cache to contain the initial script files before cutting connectivity.
   await page.waitForFunction(async () => {
     const scripts = [...document.scripts].map(script => script.src).filter(src => src.includes('/_next/static/'));
-    const cache = await caches.open('gluconest-shell-v4');
-    const entries = await Promise.all(scripts.map(src => cache.match(src)));
+    const entries = await Promise.all(scripts.map(src => caches.match(src)));
     return scripts.length > 0 && entries.every(Boolean);
   });
   await context.setOffline(true);
@@ -184,6 +183,101 @@ test('offline shell works after a controlled online load', async ({ page, contex
     await expect(home).toBeVisible();
     await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Offline' })).toBeVisible();
     await noHorizontalOverflow(page);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
+test('home requests one responsive hero photo and supports intentional rotation and navigation', async ({ page }) => {
+  await page.goto('/#home');
+  const carousel = page.getByRole('region', { name: 'Everyday life with type 1', exact: true });
+  const photo = carousel.getByRole('img');
+  await expect(carousel).toBeVisible();
+  await expect(photo).toHaveCount(1);
+  await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const resources = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(entry => entry.name.includes('/images/hero/'))
+    .map(entry => ({ path: new URL(entry.name).pathname, bytes: entry.decodedBodySize })));
+  expect(resources).toHaveLength(1);
+  expect(resources[0].path).toMatch(/\/images\/hero\/insulin-(720|1080)\.webp$/);
+  expect(resources[0].bytes).toBeGreaterThan(0);
+  expect(resources[0].bytes).toBeLessThanOrEqual(90 * 1024);
+
+  const next = carousel.getByRole('button', { name: 'Next photo' });
+  await next.click();
+  await expect(photo).toHaveAttribute('alt', /woman holding a glucometer/);
+  await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  await next.press('ArrowLeft');
+  await expect(photo).toHaveAttribute('alt', /person administering insulin/);
+  await carousel.getByRole('button', { name: 'Previous photo' }).click();
+  await expect(photo).toHaveAttribute('alt', /Hands holding a glucometer/);
+
+  await carousel.getByRole('button', { name: 'Play slideshow' }).click();
+  await carousel.getByRole('button', { name: 'Pause slideshow' }).click();
+  await expect(carousel.getByRole('button', { name: 'Play slideshow' })).toBeVisible();
+  await noHorizontalOverflow(page);
+});
+
+test('narrow and landscape layouts keep navigation, settings and offline status usable', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/#home');
+  await expect(page.getByRole('heading', { name: 'Everyday life with type 1 diabetes.' })).toBeVisible();
+  await noHorizontalOverflow(page);
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(320);
+  for (const name of ['Preferences', 'Hypo SOS', 'Open navigation']) {
+    const button = page.getByRole('button', { name, exact: true });
+    await expect(button).toBeVisible();
+    const rect = await button.boundingBox();
+    expect(rect.width).toBeGreaterThanOrEqual(44);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(320);
+  }
+
+  await page.getByRole('button', { name: 'Open My Day' }).click();
+  await completeOnboarding(page);
+  const overview = page.getByRole('region', { name: 'Glucose overview' });
+  await expect(overview).toHaveCSS('border-top-width', '1px');
+  await expect(page.locator('.recharts-wrapper').first()).toBeVisible();
+  await noHorizontalOverflow(page);
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(320);
+  await page.getByRole('button', { name: 'Custom range', exact: true }).click();
+  await noHorizontalOverflow(page);
+
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.getByRole('button', { name: 'Preferences' }).click();
+  const settings = page.getByRole('dialog', { name: 'Quick Settings' });
+  await expect(settings).toBeVisible();
+  const bounds = await settings.boundingBox();
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(375);
+  const unit = settings.getByRole('button', { name: 'mmol/L', exact: true });
+  await unit.scrollIntoViewIfNeeded();
+  await unit.click();
+  await expect(unit).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Application navigation' });
+  await expect(drawer).toBeVisible();
+  await expect.poll(() => drawer.evaluate(el => {
+    const main = el.querySelector('.sidebar-main');
+    return main.clientHeight >= 200 && main.clientHeight === main.scrollHeight && el.scrollHeight > el.clientHeight;
+  })).toBe(true);
+  const privacy = drawer.getByRole('link', { name: 'Privacy & Data' });
+  await privacy.scrollIntoViewIfNeeded();
+  await privacy.click();
+  await expect(page.getByRole('heading', { name: 'Privacy & Data', exact: true })).toBeVisible();
+  await expect(drawer).toBeHidden();
+  await noHorizontalOverflow(page);
+
+  await context.setOffline(true);
+  try {
+    const status = page.getByRole('status').filter({ hasText: 'Offline' });
+    await expect(status).toBeVisible();
+    const notification = await status.boundingBox();
+    const nav = await page.getByRole('navigation', { name: 'Quick navigation' }).boundingBox();
+    expect(notification.y + notification.height).toBeLessThan(nav.y);
   } finally {
     await context.setOffline(false);
   }

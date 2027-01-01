@@ -53,7 +53,7 @@ export default function ServiceWorkerRegistration() {
   return (
     <div
       role="status"
-      className="fixed bottom-3 left-1/2 z-50 -translate-x-1/2 rounded-full border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 shadow-sm dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+      className="offline-status fixed left-1/2 z-40 -translate-x-1/2 rounded-full border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 shadow-sm dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
     >
       {translate(language, 'common.offline')}
     </div>

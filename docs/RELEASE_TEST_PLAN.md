@@ -19,6 +19,7 @@ npm audit
 npm audit --omit=dev
 npm run build
 npm run build:worker
+node scripts/check-performance.mjs
 npm run check:worker
 npm run smoke:worker
 npx playwright install chromium
@@ -44,7 +45,27 @@ glucose entry and reload, password-encrypted backup download and restoration
 after explicit deletion, and offline reload after a controlled online load.
 The rendered axe-core WCAG 2.0/2.1 A/AA checks cover Home (light), My Day
 (light and dark) and Privacy (light) in both viewport projects.
-They do not substitute for testing every page, Safari, or a physical device.
+The phase 8 browser checks also assert one responsive hero photo on first load,
+intentional carousel navigation, minimum-sized header controls and a
+scrollable onboarding and a non-overflowing My Day chart and custom-range view at 320px,
+landscape settings and drawer scrolling, and an offline status that does not
+cover the mobile navigation. The Worker export has a 200 KiB gzip budget for
+unique initial JavaScript references; each hero image is at most 90 KiB.
+These checks do not substitute for testing every page, Safari, or a physical device.
+
+Phase 8 comparison against merged PR #31, on the local static Worker with a
+fresh Chromium context at 375×812 and DPR 2:
+
+| Metric | Before | Phase 8 |
+| --- | ---: | ---: |
+| Initial hero photo requests | 3 | 1 |
+| Initial hero image body bytes | 677,130 | 44,566 |
+| Initial unique JS references, gzip level 9 | 205,238 | 200,328 |
+
+These are asset-size measurements, not a claim about real-world LCP or speed on
+a particular phone or network. The 1080px variant is selected at higher pixel
+requirements; the before/after photo comparison is for the stated viewport.
+
 
 CI blocks high and critical npm audit findings. Review any dependency audit findings in context. Do not use
 `npm audit fix --force` without reviewing breaking changes. In particular,
