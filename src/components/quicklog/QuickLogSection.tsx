@@ -497,7 +497,7 @@ export default function QuickLogSection() {
             </button>
           ))}
         </div>
-        <span className="text-xs text-slate-500 dark:text-slate-400">
+        <span className="text-xs text-slate-600 dark:text-slate-400">
           {filteredLogs.length} records · sample entries are labelled
         </span>
       </div>

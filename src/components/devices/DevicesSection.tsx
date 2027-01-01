@@ -155,7 +155,7 @@ export default function DevicesSection() {
       {/* 2. Devices and Data Sources */}
       <div id="data-sources" tabIndex={-1} className="space-y-6 pt-6 border-t border-slate-200/80 dark:border-slate-800">
         <div className="flex flex-col gap-1">
-          <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">Connection &amp; files</p>
+          <p className="text-[11px] font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-400">Connection &amp; files</p>
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Devices &amp; Data Sources</h2>
         </div>
 
@@ -379,7 +379,7 @@ export default function DevicesSection() {
       {/* 3. Doctor Report at the bottom */}
       <section id="doctor-report" tabIndex={-1} className="space-y-5 pt-8 border-t border-slate-200/80 dark:border-slate-800" aria-label="Doctor Report">
         <div className="flex flex-col gap-1">
-          <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">Clinical summary</p>
+          <p className="text-[11px] font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-400">Clinical summary</p>
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Doctor Report</h2>
         </div>
         <DoctorReportSection />

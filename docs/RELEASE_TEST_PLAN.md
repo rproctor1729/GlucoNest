@@ -22,29 +22,37 @@ npm run build:worker
 node scripts/check-performance.mjs
 npm run check:worker
 npm run smoke:worker
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:browser
 ```
 
-On a supported Linux CI runner, `npx playwright install --with-deps chromium`
+On a supported Linux CI runner, `npx playwright install --with-deps chromium firefox webkit`
 also installs the browser's system libraries. The browser suite then starts a
 local-only Wrangler server with the production static export; it does not call
 the live Worker, upload anything, or access real browser storage. The test
 script can also use an installed compatible Chromium via
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if the normal browser download is unavailable.
-The default is the Playwright-managed Chromium used by CI. Tests and reports
+The default is Playwright-managed browsers. If a sandbox lacks WebKit's system
+libraries, run the verified subset explicitly with
+`npm run test:browser -- --project=desktop --project=mobile --project=tablet --project=firefox`
+and record WebKit as unverified; CI installs all three engines. Tests and reports
 can contain only fabricated records, but keep generated reports out of Git.
 
 GitHub Actions checks both the conventional Next build and the Cloudflare
 `WORKERS_CI=1` build, the deployment dry run and the actual local Worker
 response. It runs the browser tests in 375×812 (mobile touch emulation) and
-1280×800 (desktop) Chromium projects. The browser checks cover navigation,
+1280×800 (desktop) Chromium projects, plus a 768×900 tablet accessibility project, desktop Firefox and a mobile WebKit project using an iPhone profile. The browser checks cover navigation,
 first-use acknowledgement, the contact-only Hypo SOS safety gate (no call),
 keyboard dismissal/focus, horizontal overflow on exercised pages, manual
 glucose entry and reload, password-encrypted backup download and restoration
 after explicit deletion, and offline reload after a controlled online load.
-The rendered axe-core WCAG 2.0/2.1 A/AA checks cover Home (light), My Day
-(light and dark) and Privacy (light) in both viewport projects.
+Rendered axe-core WCAG 2.0/2.1 A/AA scans cover all 12 published top-level
+sections in both themes at 375, 768 and 1280 px (72 page scans), plus food,
+fictional doctor profile and contact-only SOS dialogs in each theme/viewport.
+The chart regression exercises the actual rendering with fabricated records:
+separate lines for separated groups of readings, isolated dots, event details,
+keyboard brush, period reset, unit switching, target visibility and matching
+text-table rows.
 The phase 8 browser checks also assert one responsive hero photo on first load,
 intentional carousel navigation, minimum-sized header controls and a
 scrollable onboarding and a non-overflowing My Day chart and custom-range view at 320px,
@@ -71,6 +79,8 @@ CI blocks high and critical npm audit findings. Review any dependency audit find
 `npm audit fix --force` without reviewing breaking changes. In particular,
 charting, runtime framework and medical-facing behavior require explicit
 regression review when upgrading their libraries.
+
+Use the [production release checklist](PRODUCTION_RELEASE_CHECKLIST.md) to record candidate-specific CI, real-device QA, human sign-off and rollback readiness before public promotion.
 
 ## After hosted preview
 

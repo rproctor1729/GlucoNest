@@ -18,10 +18,10 @@ This checklist reduces risk. It is not legal advice and cannot guarantee that no
 - [x] Legal page explains: local storage, not encrypted, backups may contain health data, Nightscout data goes only to the host the user configures, service worker does not cache health data.
 - [x] Feedback is anonymous by default. Name and contact are optional and only stored locally.
 - [ ] **Decide** Set `NEXT_PUBLIC_FEEDBACK_EMAIL` to a monitored address. Without it, users have no contact route for privacy or safety questions (the "Email maintainer" button is hidden).
-- [ ] **Decide** Add a "Delete all data on this device" control in Devices & Data. Today users can only clear browser storage themselves. A deletion control supports the right to erasure and user trust.
+- [x] **Done** Privacy & Data includes a typed-confirmation “Delete all personal data” control and backup export. Verify the destructive workflow only with fabricated records; this feature does not establish legal compliance.
 - [ ] **Lawyer** Under DPDP 2023 and similar laws, check obligations if any user is a child (under 18). Add an age notice (for example: "for adults or with a parent or guardian") and decide whether parental consent is needed.
 - [ ] **Lawyer** If anyone in the EU or UK uses the app, check GDPR and UK GDPR notice requirements. The local-only design helps, but notices still apply.
-- [ ] **Check** A Nightscout access token is a credential. The UI should advise using a read-only token. (Confirm the wording in the Devices section.)
+- [x] **Done** Devices & Insights explains using a read-only Nightscout token and not an administrator secret. Verify with an isolated authorized test instance.
 - [ ] Write a short standalone privacy notice page if the Legal page becomes the public notice. Current text is a prototype summary.
 
 ## 3. People shown in the app
@@ -47,26 +47,26 @@ This checklist reduces risk. It is not legal advice and cannot guarantee that no
 
 - [x] `public/images/SOURCES.md` lists Unsplash and Pexels photos with licence links. Both licences allow commercial and non-commercial use without attribution, but credit is kept for courtesy.
 - [x] AI-generated images are disclosed as generated in `SOURCES.md`.
-- [x] The unicorn and 100 mg/dL graphic is labelled as an illustrative reading, not a target.
+- [x] The old carousel illustration was removed. Current charts and demonstrations identify sample data as sample.
 - [ ] **Decide** Add a visible credits page (or link from the About page) listing photo sources and the React Bits attribution.
-- [ ] **Lawyer** React Bits components are under "MIT + Commons Clause". The Commons Clause prohibits selling the software or offering a product whose value comes substantially from it. This is fine for a free, non-commercial app. Do not monetise the app without checking this licence. Keep `licenses/react-bits.txt` with the code.
+- [ ] **Lawyer** The React Bits adaptation was removed in Phase 8; its historical licence and attribution remain in `licenses/react-bits.txt`. Review past and current dependencies and applicable licence obligations before monetisation.
 - [ ] Run `npm audit --omit=dev` on the laptop and fix high or critical findings before launch.
 
 ## 7. Project licence and terms
 
-- [ ] **Decide** The repository has no `LICENSE` file, so the code is all rights reserved by default. Pick a licence (for example MIT, or a non-commercial licence if you want to prevent commercial reuse) and add `LICENSE` plus a `license` field in `package.json`. Note that React Bits requires its own terms to be kept.
+- [ ] **Decide** The repository has no `LICENSE` file, so the code is all rights reserved by default. Pick a licence (for example MIT, or a non-commercial licence if you want to prevent commercial reuse) and add `LICENSE` plus a `license` field in `package.json`. Retain historical attribution and review the applicable dependency licences.
 - [x] Terms and safety section: educational, not a medical device, no guarantee, emergency guidance.
 - [ ] **Lawyer** Add a short terms of use: no warranty, limitation of liability, user responsibility for their own care decisions, acceptable use, and how to report a problem.
 
 ## 8. Security (legal exposure from data leaks)
 
 - [x] Next.js build cache containing an encryption key was in an old commit (`e214bc3`). It is no longer on any current branch. **Still to do:** rotate the key by redeploying a fresh build, and decide whether to purge history (force-push required).
-- [ ] **Decide** Replace `script-src 'unsafe-inline'` with a nonce-based CSP, and remove the unused `public/_headers` copy of the policy.
+- [ ] **Check** Review the remaining inline-script allowance in the shared production CSP for the static-export architecture. The old duplicate `public/_headers` is gone; the Worker build generates its policy from `security-headers.mjs`.
 - [x] Nightscout is HTTPS-only except for localhost. Tokens are kept in memory only.
 
 ## 9. Accessibility (legal in India under RPwD guidelines and in the US under ADA guidance)
 
-- [ ] **Check** Run axe-core (already in devDependencies) on every section in light and dark mode, at 375, 768 and 1280 px, with reduced motion on. Fix any serious or critical findings.
+- [ ] **Check** Require the CI axe-core suite across every published top-level section in both themes at 375, 768 and 1280 px, plus the key dialogs. Review any remaining issues; automated success does not establish accessibility compliance.
 - [ ] **Check** Keyboard-only and screen-reader pass (VoiceOver on iPhone, TalkBack on Android) for the Hypo SOS modal, food dialog, and the team story dialog.
 
 ## 10. Deployment checks (after going live)
