@@ -1,5 +1,5 @@
-.dashboard { display: grid; gap: 28px; min-width: 0; animation: dashboardIn .4s ease-out; }
-.overview, .chartPanel { border-width: 1px; border-radius: 12px; overflow: hidden; }
+.dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; animation: dashboardIn .4s ease-out; }
+.overview, .chartPanel { min-width: 0; border-width: 1px; border-radius: 12px; overflow: hidden; }
 .sourceBar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 23px 28px; }
 .sourceIdentity { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .sourceIcon { display: flex; align-items: center; justify-content: center; width: 41px; height: 41px; border-radius: 12px; flex-shrink: 0; }
@@ -11,7 +11,7 @@
 .quietButton:disabled { opacity: .5; cursor: wait; }
 .dataButton { display: flex; align-items: center; justify-content: center; gap: 13px; padding: 12px 16px; border-radius: 10px; font-size: 12px; font-weight: 600; transition: background-color .2s; }
 .connectionError { margin: 0 28px 18px; padding: 14px 16px; border-radius: 11px; font-size: 12px; line-height: 1.7; }
-.snapshotGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 18px 22px; }
+.snapshotGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 18px 22px; }
 .spotlight { position: relative; min-width: 0; border-radius: 8px; padding: 24px; overflow: hidden; }
 .spotlightTop { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 14px; font-weight: 600; letter-spacing: 0; }
 .spotlightTop > svg { opacity: .65; }
@@ -20,7 +20,7 @@
 .rangePanel { padding: 24px 26px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .rangeHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .rangeHeading h2 { font-size: 26px; font-weight: 450; margin-top: 4px; letter-spacing: -.035em; }
-.chartPanel { padding: 30px; display: grid; gap: 24px; }
+.chartPanel { padding: 30px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .chartCanvas { width: 100%; height: 340px; min-width: 0; }
 .emptyState { text-align: center; max-width: 560px; margin: auto; padding: 45px 30px 60px; }
 .emptyIcon { height: 88px; width: 88px; display: flex; justify-content: center; align-items: center; border-radius: 50%; margin: 0 auto 24px; }
@@ -31,7 +31,7 @@
   .sourceBar { padding: 20px; gap: 15px; }
   .sourceActions { gap: 10px; }
   .sourceActions { flex-wrap: wrap; justify-content: flex-end; }
-  .snapshotGrid { grid-template-columns: 1fr 1fr; margin: 0 14px 18px; gap: 0; }
+  .snapshotGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 14px 18px; gap: 0; }
   .spotlight { padding: 23px; }
   .rangePanel { padding: 22px 16px; }
   .rangeHeading h2 { font-size: 25px; }
@@ -44,7 +44,7 @@
   .sourceIdentity p { font-size: 12px; }
   .sourceLabel { font-size: 11px; }
   .dataButton { padding: 11px 13px; font-size: 10px; }
-  .snapshotGrid { grid-template-columns: 1fr; gap: 0; margin: 0 12px; }
+  .snapshotGrid { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 12px; }
   .spotlight { padding: 24px; }
   .rangePanel { padding: 27px 12px; }
   .rangeHeading h2 { font-size: 27px; }

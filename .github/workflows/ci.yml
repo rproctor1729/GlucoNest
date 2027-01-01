@@ -23,6 +23,7 @@ jobs:
       - run: npm run build
         env:
           WORKERS_CI: "1"
+      - run: node scripts/check-performance.mjs
       - run: npm run check:worker
         env:
           WRANGLER_SEND_METRICS: "false"

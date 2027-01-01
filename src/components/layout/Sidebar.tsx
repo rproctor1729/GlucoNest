@@ -70,7 +70,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed, open, onClose, h
 
     <div className="sidebar-bottom mt-6 shrink-0">
       <nav aria-label="More navigation" className="flex flex-col gap-[var(--sidebar-item-gap)]">{bottom.map(renderItem)}</nav>
-      <div className="mt-4 flex justify-end">
+      <div className="sidebar-collapse-row mt-4 flex justify-end">
         <button type="button" className="sidebar-collapse flex h-9 w-9 shrink-0 items-center justify-center rounded" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} aria-controls="workspace-navigation"
           {...hintEvents(collapsed ? 'Expand sidebar' : 'Collapse sidebar')} onClick={onToggleCollapsed}>
           {collapsed ? <PanelLeftOpen size={18} strokeWidth={1.5} /> : <PanelLeftClose size={18} strokeWidth={1.5} />}

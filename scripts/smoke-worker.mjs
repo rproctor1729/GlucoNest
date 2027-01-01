@@ -40,7 +40,7 @@ try {
     assert.equal(asset.status, 200, path);
     await asset.arrayBuffer();
   }
-  const photo = await request('/images/hero/checking.jpg');
+  const photo = await request('/images/hero/checking-720.webp');
   assert.equal(photo.status, 200);
   assert.equal(photo.headers.get('Cache-Control'), imageCacheHeaders[0].value);
   await photo.arrayBuffer();

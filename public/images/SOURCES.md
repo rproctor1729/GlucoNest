@@ -22,13 +22,13 @@ Four topic photographs under `guides/` were created with built-in image generati
 
 ## Home carousel: real photography
 
-No generated photographs are used in this carousel. Files are bundled locally, served through Next Image, and have not been retouched to alter bodies, hands, medical devices, or device readings. Responsive crops are applied in CSS.
+No generated photographs are used in this carousel. Files are bundled locally, served as responsive 720px and 1080px WebP variants of the original photographs, and have not been retouched to alter bodies, hands, medical devices, or device readings. Responsive crops are applied in CSS.
 
-- `hero/insulin.jpg`: Sweet Life, [person administering insulin](https://unsplash.com/photos/a-person-injecting-insulin-into-stomach-for-diabetes-management-Q2WEVTw6wyw), [Unsplash license](https://unsplash.com/license). Asset: https://images.unsplash.com/photo-1683717469213-a8ba4854ec8f?auto=format&fit=crop&w=1400&q=85
-- `hero/checking.jpg`: Polina Tankilevitch, [woman holding a glucometer](https://www.pexels.com/photo/woman-in-white-shirt-holding-a-glucometer-5469147/), [Pexels license](https://www.pexels.com/license/). Asset: https://images.pexels.com/photos/5469147/pexels-photo-5469147.jpeg?auto=compress&cs=tinysrgb&w=1400
-- `hero/meter.jpg`: Mikhail Nilov, [hands holding a glucometer](https://www.pexels.com/photo/overhead-shot-of-a-person-s-hands-holding-a-glucometer-8669940/), [Pexels license](https://www.pexels.com/license/). Asset: https://images.pexels.com/photos/8669940/pexels-photo-8669940.jpeg?auto=compress&cs=tinysrgb&w=1400
+- `hero/insulin-{720,1080}.webp`: Sweet Life, [person administering insulin](https://unsplash.com/photos/a-person-injecting-insulin-into-stomach-for-diabetes-management-Q2WEVTw6wyw), [Unsplash license](https://unsplash.com/license). Asset: https://images.unsplash.com/photo-1683717469213-a8ba4854ec8f?auto=format&fit=crop&w=1400&q=85
+- `hero/checking-{720,1080}.webp`: Polina Tankilevitch, [woman holding a glucometer](https://www.pexels.com/photo/woman-in-white-shirt-holding-a-glucometer-5469147/), [Pexels license](https://www.pexels.com/license/). Asset: https://images.pexels.com/photos/5469147/pexels-photo-5469147.jpeg?auto=compress&cs=tinysrgb&w=1400
+- `hero/meter-{720,1080}.webp`: Mikhail Nilov, [hands holding a glucometer](https://www.pexels.com/photo/overhead-shot-of-a-person-s-hands-holding-a-glucometer-8669940/), [Pexels license](https://www.pexels.com/license/). Asset: https://images.pexels.com/photos/8669940/pexels-photo-8669940.jpeg?auto=compress&cs=tinysrgb&w=1400
 
-The unicorn graphic is live HTML typography over the third photo, not a fabricated photographic reading or a statement that 100 mg/dL is everyone's treatment target. No stock subject is presented as providing a testimonial.
+The original JPEG files remain in Git history. The photos have not been modified other than resizing, WebP encoding and browser cropping. No stock subject is presented as providing a testimonial.
 
 ## Knowledge Hub illustration
 

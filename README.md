@@ -67,9 +67,9 @@ The preview uses `.next-preview`; the main development server uses `.next-dev`. 
 
 ## Hero carousel
 
-The home-page carousel adapts the supplied React Bits Carousel with its spring-based tilt transition and momentum drag handling. It keeps the local real-photography slides, uses responsive portrait sizing on mobile, and supports autoplay, keyboard navigation, pause/play, and reduced motion. Existing Lucide icons replace the reference's separate icon dependencies.
+The home-page photo carousel loads only the selected image, using local responsive WebP variants. Previous/next buttons, arrow keys and horizontal swipes change photos; autoplay is opt-in and pauses while the photo is not visible or while hovered. There is no spring-animation loop.
 
-React Bits attribution and the applicable license are retained in [licenses/react-bits.txt](licenses/react-bits.txt). The carousel is integrated as part of this application.
+The earlier React Bits adaptation was removed in Phase 8; historical attribution and license remain in [licenses/react-bits.txt](licenses/react-bits.txt).
 
 ## Recent correctness updates
 

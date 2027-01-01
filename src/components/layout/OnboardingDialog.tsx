@@ -58,12 +58,12 @@ export default function OnboardingDialog() {
   };
 
   return (
-    <div ref={modalRef} tabIndex={-1} className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-3 backdrop-blur-sm">
+    <div ref={modalRef} tabIndex={-1} className="fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-slate-950/70 p-3 backdrop-blur-sm">
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-title"
-        className="my-auto w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-[var(--surface)] sm:p-7"
+        className="w-full min-h-0 max-h-[calc(100dvh-1.5rem)] max-w-xl overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-[var(--surface)] sm:p-7"
       >
         <form onSubmit={handleSubmit} className="space-y-5">
           <header className="space-y-1">

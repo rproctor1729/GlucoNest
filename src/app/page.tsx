@@ -5,8 +5,8 @@ import dynamic from 'next/dynamic';
 import { useApp } from '@/context/AppContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-// My Day holds today's view, My Insights and the Doctor report.
-const MyDaySection = dynamic(() => import('@/components/dashboard/MyDaySection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
+// Load My Day directly rather than downloading an intermediate wrapper chunk.
+const MyDaySection = dynamic(() => import('@/components/dashboard/DashboardSection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
 const QuickLogSection = dynamic(() => import('@/components/quicklog/QuickLogSection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
 const FoodLibrarySection = dynamic(() => import('@/components/food/FoodLibrarySection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });
 const AboutSection = dynamic(() => import('@/components/about/AboutSection'), { loading: () => <SectionSkeleton label="Opening your space…" /> });

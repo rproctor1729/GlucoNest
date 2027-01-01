@@ -63,6 +63,7 @@ export default function Preferences() {
                 <button
                   key={item.code}
                   type="button"
+                  aria-pressed={language === item.code}
                   className={`pref-pill ${language === item.code ? 'pref-pill-active' : ''}`}
                   onClick={() => setLanguage(item.code as AppLanguage)}
                 >
@@ -80,6 +81,7 @@ export default function Preferences() {
             <div className="pref-pill-group">
               <button
                 type="button"
+                aria-pressed={!darkMode}
                 className={`pref-pill ${!darkMode ? 'pref-pill-active' : ''}`}
                 onClick={() => { if (darkMode) toggleDarkMode(); }}
               >
@@ -87,6 +89,7 @@ export default function Preferences() {
               </button>
               <button
                 type="button"
+                aria-pressed={darkMode}
                 className={`pref-pill ${darkMode ? 'pref-pill-active' : ''}`}
                 onClick={() => { if (!darkMode) toggleDarkMode(); }}
               >
@@ -102,6 +105,7 @@ export default function Preferences() {
             <div className="pref-pill-group">
               <button
                 type="button"
+                aria-pressed={glucoseUnit === 'mg/dL'}
                 className={`pref-pill ${glucoseUnit === 'mg/dL' ? 'pref-pill-active' : ''}`}
                 onClick={() => { if (glucoseUnit !== 'mg/dL') toggleGlucoseUnit(); }}
               >
@@ -109,6 +113,7 @@ export default function Preferences() {
               </button>
               <button
                 type="button"
+                aria-pressed={glucoseUnit === 'mmol/L'}
                 className={`pref-pill ${glucoseUnit === 'mmol/L' ? 'pref-pill-active' : ''}`}
                 onClick={() => { if (glucoseUnit !== 'mmol/L') toggleGlucoseUnit(); }}
               >
