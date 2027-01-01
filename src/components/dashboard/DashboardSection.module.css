@@ -63,12 +63,12 @@
 .curveToolbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
 .periodStats { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
 .periodStats > span { display: flex; gap: 8px; align-items: baseline; }
-.periodStats small { font-size: 10px; }
+.periodStats small { font-size: 12px; }
 .periodStats strong { font-size: 17px; font-weight: 550; font-variant-numeric: tabular-nums; }
-.periodStats > small { font-size: 9px; }
+.periodStats > small { font-size: 12px; }
 .targetToggle { min-height: 34px; padding: 7px 11px; border: 1px solid #88a77c35; border-radius: 100px; display: flex; align-items: center; gap: 7px; font-size: 10px; }
 .targetToggle > span { height: 6px; width: 6px; border-radius: 50%; }
-.navigatorHint { font-size: 10px; line-height: 1.7; margin-top: -9px; }
+.navigatorHint { font-size: 12px; line-height: 1.7; margin-top: -9px; }
 @media (max-width: 767px) {
   .chartPanel { margin: 0 24px; padding: 25px 0; }
   .rangePanel { padding-top: 24px; padding-bottom: 25px; }
@@ -77,5 +77,5 @@
   .periodStats > small { width: 100%; }
   .periodStats strong { font-size: 15px; }
   .curveToolbar { gap: 13px; }
-  .navigatorHint { font-size: 9px; }
+  .navigatorHint { font-size: 12px; }
 }

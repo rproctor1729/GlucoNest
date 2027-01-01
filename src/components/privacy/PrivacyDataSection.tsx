@@ -342,7 +342,7 @@ export default function PrivacyDataSection() {
           <div>
             <h2 id="delete-heading" className="font-semibold text-slate-900 dark:text-white">Delete all personal data</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Permanently removes your glucose readings, meals, insulin and activity entries, notes, feedback, appointment questions, My Kit items, target range and reminders from this browser. Appointment questions and kit items are not included in backups yet. Theme, language and unit preferences are kept. This cannot be undone. Export a backup first if you may want these records again.
+              Permanently removes your glucose readings, meals, insulin and activity entries, notes, feedback, appointment questions, My Kit items, target range and reminders from this browser. Version 3 backups include appointment questions and kit items. Reminder schedules and display preferences are not included. Theme, language and unit preferences are kept. This cannot be undone. Export a backup first if you may want these records again.
             </p>
           </div>
         </div>

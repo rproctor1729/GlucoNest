@@ -4,7 +4,7 @@ Saathweft is a browser-based Type-1 diabetes companion prototype. It is an educa
 
 ## Local development
 
-1. Use Node.js 24 (see `.node-version`).
+1. Use Node.js 24.15 or later in the Node 24 series (see `.node-version`).
 2. Run `npm ci`.
 3. Optionally copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_FEEDBACK_EMAIL` to a public feedback contact address.
 4. Run `npm run dev`.
@@ -18,7 +18,7 @@ The optional feedback email is public browser configuration; do not put secrets 
 - `npm test`
 - `npm run build`
 
-The GitHub Actions workflow runs the same checks for pull requests and pushes to the main branch. It also builds the Cloudflare static asset output and checks the pinned Wrangler deployment configuration without deploying.
+The GitHub Actions workflow runs the same checks for pull requests and pushes to the main branch. It also builds and smoke-tests the Cloudflare static asset output without deploying, and runs desktop and mobile Chromium tests for the main recording, backup, navigation and safety flows. See the [release test plan](docs/RELEASE_TEST_PLAN.md) for browser setup and manual QA.
 
 ## Personal data tools
 

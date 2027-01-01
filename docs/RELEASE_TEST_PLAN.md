@@ -1,115 +1,94 @@
 # GlucoNest release test plan
 
-This plan covers everything that could not be verified in the cloud sandbox (the npm registry was unreachable there). Run it on a laptop before each deploy.
+GlucoNest is a browser-based self-tracking prototype. Use fabricated records for
+all automated and manual QA. Never use live health data, Nightscout credentials
+or an emergency phone call during testing. Automated checks do not establish
+clinical safety, medical device status or regulatory compliance.
 
-## Open PRs to verify
+## Before merging a pull request
 
-| PR | Branch | What it changes |
-|---|---|---|
-| #12 | `perf/web-performance` | WebP guide images, skeleton loaders, lazy hero slides, image cache headers, removed unused dependencies |
-| #13 | `legal/checklist-and-team-consent` | Team entries set to `consent: false` (About team hidden), `docs/LEGAL_CHECKLIST.md`, this plan |
+Use Node.js 24.15 or later in the Node 24 series (the version in `.node-version`)
+and install from the lockfile:
 
-Merge order: #13 then #12. Both are based on `main`. After merging #12, its lockfile change needs one `npm install` check (see step 2).
-
-## Prompt to run on your laptop (Claude Code)
-
-Paste the block below into Claude Code in an empty folder on your laptop. It is self-contained.
-
-```
-You are verifying the GlucoNest release on my laptop. Repository: rproctor1729/GlucoNest (default branch main). Node 20 or later is required.
-
-Rules:
-- Do not force-push, delete branches, or rewrite history.
-- Do not merge PRs. Report results and wait for me.
-- Do not add dependencies. If npm install changes package-lock.json, stop and report the diff.
-- Put any temporary scripts in a scratch folder outside the repo.
-- If a step fails, stop, record the exact error, and continue with the steps that do not depend on it.
-
-1. Clone or update the repo. Check out each branch in turn and run steps 2 to 7 on each:
-   a. main
-   b. perf/web-performance (PR #12)
-   c. legal/checklist-and-team-consent (PR #13)
-
-2. Install from the lockfile: `npm ci`. Then run `git status --short`. Expect no changes to package-lock.json. Record the result.
-
-3. Static checks: `npm run typecheck`, `npm run lint`. Record errors with file and line.
-
-4. Unit and component tests: `npm test`. Expect every test file to pass. Record the pass and fail counts and the names of any failing files.
-
-5. Production build: `npm run build`. Record the route list and any warnings. Confirm the build finishes without errors.
-
-6. Start the production server: `npm start` (port 3000). In a second terminal, fetch the headers:
-   `curl -sI http://localhost:3000/ | grep -iE "content-security-policy|x-frame|referrer|permissions"`
-   `curl -sI http://localhost:3000/images/guides/storage.webp | grep -i cache-control` (expect max-age=604800).
-   Record the results.
-
-7. Throttled browser test. Install the browser if needed (`npx playwright install chromium`). Write a Playwright script in the scratch folder that:
-   - opens http://localhost:3000/ and http://localhost:3000/#my-day, each with a mobile viewport of 375x812 and deviceScaleFactor 2
-   - applies CDP network throttling: Slow 4G (download 1.6 Mbps, upload 750 kbps, latency 150 ms)
-   - applies CDP CPU throttling at 4x
-   - records performance timing: first contentful paint, largest contentful paint, time to interactive (or DOMContentLoaded), and total transfer bytes of images
-   - confirms no horizontal scroll (document.documentElement.scrollWidth <= window.innerWidth)
-   - confirms no console errors
-   - clicks each navigation item in the sidebar or bottom bar and confirms the section heading appears within 5 seconds
-   - opens Hypo SOS, verifies the emergency contact and review notice are present, verifies no draft instructions or timer are available, and closes it with Escape
-   - repeats the page load with reduced motion enabled and confirms the skeleton does not animate infinitely
-   Run it and report the numbers in a table.
-
-8. Accessibility: run axe-core against each main section in light and dark mode at 375, 768 and 1280 px. Report every serious or critical violation with its selector.
-
-9. Dependency audit: `npm audit --omit=dev`. Report high and critical findings.
-
-10. Final report, in this order:
-   - a table: branch, install, typecheck, lint, tests (pass/fail), build, headers, throttled test numbers, axe results
-   - any failures with exact error text
-   - anything that could not be checked and why
-   - the single most important next action
-
-Do not claim a step passed unless you ran it and saw the result.
+```sh
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm audit
+npm audit --omit=dev
+npm run build
+npm run build:worker
+npm run check:worker
+npm run smoke:worker
+npx playwright install chromium
+npm run test:browser
 ```
 
-## Manual checks on a phone (after deploy)
+On a supported Linux CI runner, `npx playwright install --with-deps chromium`
+also installs the browser's system libraries. The browser suite then starts a
+local-only Wrangler server with the production static export; it does not call
+the live Worker, upload anything, or access real browser storage. The test
+script can also use an installed compatible Chromium via
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE` if the normal browser download is unavailable.
+The default is the Playwright-managed Chromium used by CI. Tests and reports
+can contain only fabricated records, but keep generated reports out of Git.
 
-Use a real Android phone and a real iPhone if you have one. Use Chrome on Android and Safari on iPhone.
+GitHub Actions checks both the conventional Next build and the Cloudflare
+`WORKERS_CI=1` build, the deployment dry run and the actual local Worker
+response. It runs the browser tests in 375×812 (mobile touch emulation) and
+1280×800 (desktop) Chromium projects. The browser checks cover navigation,
+first-use acknowledgement, the contact-only Hypo SOS safety gate (no call),
+keyboard dismissal/focus, horizontal overflow on exercised pages, manual
+glucose entry and reload, password-encrypted backup download and restoration
+after explicit deletion, and offline reload after a controlled online load.
+The rendered axe-core WCAG 2.0/2.1 A/AA checks cover Home (light), My Day
+(light and dark) and Privacy (light) in both viewport projects.
+They do not substitute for testing every page, Safari, or a physical device.
 
-**Load and network**
-- [ ] Open the site on mobile data, then on a throttled connection (Chrome: DevTools is not available on phones, so use a laptop Chrome with Slow 4G, or Android's developer options to limit bandwidth).
-- [ ] The skeleton appears before each section and is replaced by content. Nothing jumps.
-- [ ] Turn on airplane mode after the first load: the app still opens, and the home page loads.
+CI blocks high and critical npm audit findings. Review any dependency audit findings in context. Do not use
+`npm audit fix --force` without reviewing breaking changes. In particular,
+charting, runtime framework and medical-facing behavior require explicit
+regression review when upgrading their libraries.
 
-**Layout**
-- [ ] No horizontal scrolling at portrait and landscape.
-- [ ] The Hypo SOS button is reachable with one thumb.
-- [ ] Text is readable at the phone's largest system font size.
+## After hosted preview
 
-**Core flows**
-- [ ] Add a manual reading, then a meal, then an insulin entry. Reload the page: all three remain. Delete one: it stays deleted after reload.
-- [ ] Sample data is labelled as sample and does not mix into your real history.
-- [ ] Export a backup, clear site data, import the backup: records return.
-- [ ] Import a CSV with a few rows, including one bad row: the bad row is reported, the others import.
-- [ ] Connect to a Nightscout test instance (or check the error message for a wrong URL and an `http://` remote URL).
-- [ ] Open the Doctor report: the printed or saved version has no sample data mixed with real data.
+Wait for GitHub CI and Cloudflare Preview to pass, compare the deployed commit
+to the reviewed PR, then inspect the preview on both Android Chrome and iOS
+Safari. The exact build settings and headers are in
+[CLOUDFLARE_DEPLOYMENT.md](CLOUDFLARE_DEPLOYMENT.md).
 
-**Safety**
-- [ ] Hypo SOS: emergency contact is available on mobile; draft instructions and timer remain unavailable pending clinician approval. Do not place a test emergency call.
-- [ ] Reminders: set one for two minutes; note whether it fires with the app open and with the phone locked (expected: open only).
+- [ ] Test navigation across all sections, including direct hash links and history.
+- [ ] Check the homepage, charts, modal scrolling, dialogs and buttons at small
+  widths, landscape orientation, larger text and reduced motion.
+- [ ] Check both themes; review contrast and screen-reader labels on all sections.
+- [ ] On a slow connection, verify loading feedback, initial responsiveness and
+  absence of unexpected console errors. Measure performance separately.
+- [ ] After a controlled online load, try offline reload. Do not treat the app
+  as an offline emergency monitor.
+- [ ] Create synthetic manual readings, meals, insulin records and activities.
+  Reload and verify they persist; delete one and confirm it remains deleted.
+- [ ] Verify sample records are labelled and not included in personal backups
+  or doctor reports. Verify chart gaps, stale-data labels and units.
+- [ ] Export an encrypted backup, verify it is not readable without its
+  password, and restore it in a fresh test browser. Confirm that v3 includes
+  logs, appointment questions, kit items and the saved target range, but not
+  Nightscout credentials/readings, reminder schedules or display preferences.
+- [ ] Test CSV import with valid and invalid fabricated rows.
+- [ ] Use an isolated Nightscout test instance, or verify error states with a
+  wrong URL; do not expose credentials in screenshots or logs.
+- [ ] Confirm Hypo SOS only provides emergency contact access until clinical
+  review is approved. Do not place a test emergency call.
+- [ ] Test an in-app reminder; the app does not promise a background alarm.
+- [ ] Verify the About page only contains consenting team entries, Privacy &
+  terms and feedback information are accessible, and the disclaimer remains.
 
-**Legal and content**
-- [ ] The About page shows no team members (until consent is recorded).
-- [ ] Privacy, terms and contact text appear on the Legal page.
-- [ ] The footer disclaimer is visible on every page.
-- [ ] Feedback form: anonymous by default; no data is sent anywhere (check the network tab on a laptop).
+Record failed steps with exact browser, device, viewport and commit details.
+Do not clear site data on a real user browser to troubleshoot deployment.
 
-**Accessibility**
-- [ ] VoiceOver (iPhone) or TalkBack (Android) reads the Hypo SOS dialog, the food dialog and the navigation in order.
-- [ ] Turn on "Reduce motion" in phone settings: animations stop, and nothing flashes.
-- [ ] Dark mode: all text is readable.
+## Detailed manual feature checks
 
-**Browsers**
-- [ ] Chrome and Safari on phone, Edge on desktop, and Firefox on desktop.
-- [ ] Install to home screen (Android and iPhone) and open offline.
-
-**My Day (Phase 2)**
+### My Day
 - [ ] Greeting and date match the phone's local time; wording is supportive, with no "good/bad" labels.
 - [ ] Statistics: switch Today, 7, 14, 30 days and a custom range. With a few manual readings you see "Readings in range" (share of readings) and a note that it is not continuous monitoring. With CGM data you see time in range, and GMI only for 14+ days with enough coverage. Withheld numbers show a reason.
 - [ ] An invalid custom range (end before start, future start) shows a message and no numbers.
@@ -118,15 +97,7 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - [ ] Today's summary shows entry counts and estimated carbs, never a total insulin dose, plus the "may not reflect everything" note.
 - [ ] Quick actions: Log glucose / meal / insulin / activity open the matching Quick Log form; Food library and Doctor report navigate correctly.
 
-## Not yet tested (be honest about these)
-
-- Real slow-network results (step 7 simulates them; a real phone on weak network is still the truth).
-- Screen reader behaviour on real devices.
-- Legal review by a lawyer and clinical review by a clinician (see `docs/LEGAL_CHECKLIST.md`).
-- Behaviour of the Nightscout integration against a real Nightscout instance (only the error handling has been checked).
-- Printing the doctor report on paper.
-
-## My Diabetes Timeline (Phase 3)
+### My Diabetes Timeline
 - My Day shows a day-by-day timeline built from existing records; no second copy is stored.
 - Day navigation (previous/next/date/Today) and event-type filters (`aria-pressed`) work by keyboard.
 - Expand an event (`aria-expanded`); meals and insulin entries edit in Quick Log; notes edit inline; delete asks for confirmation.
@@ -135,33 +106,41 @@ Use a real Android phone and a real iPhone if you have one. Use Chrome on Androi
 - Notes appear in encrypted/plain backups and restore without duplicates; "Delete all data" removes them.
 - Check half-hour time zones (e.g. Asia/Kolkata): sensor readings group by local hour.
 
-## Glucose Intelligence (Phase 4)
+### Glucose Intelligence
 - With fewer than 5 days of readings, My Day insights shows why no patterns appear (no guesses).
 - Repeated lows/highs in a 3-hour window appear with "Why am I seeing this?" evidence and dates.
 - Units follow the glucose unit setting; sample data never produces patterns.
 - Wording contains no advice, no causes and no judgemental terms.
 
-## Food observations (Phase 5, first slice)
+### Food observations
 - Insights "Repeated meal observations" lists every food with 5+ usable entries, showing median and range plus the caveat note.
 - Entries missing a reading before/after are reported as left out, never estimated.
 - Food detail shows the library tip as a "General note" with a not-clinician-reviewed line.
 
-## Appointment Companion (Phase 6, first slice)
+### Appointment Companion
 - Doctor Report shows "Appointment preparation"; add/remove questions; blanks, duplicates and the 30-question limit are refused with a message.
 - Reload: questions persist. Corrupt stored value: inputs disabled, stored data untouched.
 - Patterns, low-treatment count and in-period notes appear; sample data never does.
 - Print preview: editing controls hidden, questions and points visible.
 - "Delete all data" removes questions.
 
-## Knowledge Assistant (Phase 7, first slice)
+### Knowledge Assistant
 - Hub landing: ask "what is a CGM" and get relevant lessons; results are announced to screen readers.
 - Ask "how much insulin should I take": dose message shown, no number, lessons still listed.
 - Ask "my friend is unconscious": emergency message with 112 and an Open Hypo SOS button.
 - Network tab shows no request when asking a question.
 
-## My Diabetes Kit (Phase 8, first slice)
+### My Diabetes Kit
 - T1D Essentials shows My Diabetes Kit; "Start with a general checklist" adds six generic items.
 - Add item with/without a date; duplicates, invalid dates and 60+ items are refused with a message.
 - Pack/unpack by keyboard; "x of y packed" updates; reload keeps state; corrupt value disables inputs.
 - Dates in the past or within 30 days show wording that says to check the product, never "safe/unsafe".
 - Delete all data removes the kit.
+
+## Checks still requiring human review
+
+- Slow-network performance on a physical phone, and actual TalkBack/VoiceOver use.
+- Chromium, Safari and Firefox on real devices; home-screen installation and offline operation.
+- Verify the feedback form does not send records to a remote service.
+- Printing the doctor report and testing a real isolated Nightscout instance.
+- Clinical and legal review (see `docs/LEGAL_CHECKLIST.md`).
