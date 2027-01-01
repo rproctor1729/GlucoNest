@@ -1,5 +1,6 @@
 import type { GlucoseReading, InsulinLogEntry, MealLogEntry } from '../types';
-import { calculateDetailedTIR } from './tirCalculator';
+import { computePeriodStats, selectPeriodReadings } from '../lib/metrics/periodStats';
+import { resolvePeriod } from '../lib/metrics/periods';
 
 export interface TodaySummary {
   readingCount: number;
@@ -29,8 +30,9 @@ export function summarizeToday(
   now: Date = new Date(),
   targetRange = { low: 70, high: 180 }
 ): TodaySummary {
-  const todayReadings = readings.filter((r) => !r.isDemo && Number.isFinite(r.value) && r.value >= 20 && r.value <= 600 && Date.parse(r.timestamp) <= now.getTime() && isSameLocalDay(r.timestamp, now));
-  const tir = calculateDetailedTIR(todayReadings, targetRange.low, targetRange.high);
+  const period = resolvePeriod('today', now.getTime())!;
+  const todayReadings = selectPeriodReadings(readings, period);
+  const stats = computePeriodStats(todayReadings, period, targetRange);
 
   const todayMeals = meals
     .filter((m) => !m.isDemo && Date.parse(m.timestamp) <= now.getTime() && isSameLocalDay(m.timestamp, now))
@@ -41,7 +43,7 @@ export function summarizeToday(
     readingCount: todayReadings.length,
     lowCount: todayReadings.filter((r) => r.value < targetRange.low).length,
     highCount: todayReadings.filter((r) => r.value > targetRange.high).length,
-    timeInRangePercent: tir.hasSufficientData ? tir.inRangePercent : null,
+    timeInRangePercent: stats.timeInRange?.inRange ?? null,
     mealCount: todayMeals.length,
     carbsTotal: todayMeals.reduce((sum, m) => sum + m.totalCarbs, 0),
     insulinUnits: todayInsulin.reduce((sum, i) => sum + i.units, 0),

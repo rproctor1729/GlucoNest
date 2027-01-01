@@ -67,11 +67,11 @@ test('report calculations honor the configured range and exclude invalid, future
     { id: 'sample', value: 100, timestamp: now.toISOString(), isDemo: true },
   ], [], [], 14, now, { low: 80, high: 160 });
   assert.equal(report.readingCount, 145);
-  assert.equal(report.tir.hasSufficientData, true);
-  assert.equal(report.tir.timeBelowRangePercent, 100);
+  assert.equal(report.stats.timeInRange, null);
+  assert.equal(report.stats.recordedShare.below, 100);
   assert.equal(report.daily.reduce((sum, day) => sum + day.lows, 0), 145);
   const sparse = buildReport(readings.slice(0, 2), [], [], 14, now);
-  assert.equal(sparse.tir.hasSufficientData, false);
+  assert.equal(sparse.stats.timeInRange, null);
 });
 
 test('today counts exclude demo and future logs and use the saved target range', () => {

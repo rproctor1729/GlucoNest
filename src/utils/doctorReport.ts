@@ -1,5 +1,6 @@
 import type { GlucoseReading, InsulinLogEntry, MealLogEntry } from '../types';
-import { calculateDetailedTIR, TirBreakdown } from './tirCalculator';
+import { computePeriodStats, selectPeriodReadings, type PeriodStats } from '../lib/metrics/periodStats';
+import type { ResolvedPeriod } from '../lib/metrics/periods';
 
 // Builds the numbers for a printable summary from the user's own logged data only.
 // It reports figures and logs. It does not recommend doses or changes to treatment.
@@ -18,7 +19,7 @@ export interface ReportData {
   targetRange: { low: number; high: number };
   from: string;
   to: string;
-  tir: TirBreakdown;
+  stats: PeriodStats;
   readingCount: number;
   daily: DailyRow[];
   meals: MealLogEntry[];
@@ -42,17 +43,13 @@ export function buildReport(
   const to = now.getTime();
   const from = to - periodDays * 24 * 60 * 60 * 1000;
 
-  const inPeriod = readings
-    .filter((r) => !r.isDemo && Number.isFinite(r.value) && r.value >= 20 && r.value <= 600)
-    .map((r) => ({ value: r.value, timestamp: r.timestamp, time: Date.parse(r.timestamp) }))
-    .filter((r) => Number.isFinite(r.time) && r.time >= from && r.time <= to)
-    .sort((a, b) => a.time - b.time);
-
-  const tir = calculateDetailedTIR(inPeriod.map((r) => ({ value: r.value, timestamp: r.timestamp })), targetRange.low, targetRange.high);
+  const period: ResolvedPeriod = { id: 'custom', start: from, end: to, days: periodDays, label: `Last ${periodDays} days` };
+  const inPeriod = selectPeriodReadings(readings, period);
+  const stats = computePeriodStats(inPeriod, period, targetRange);
 
   const groups = new Map<string, number[]>();
   for (const reading of inPeriod) {
-    const key = localDateKey(new Date(reading.time));
+    const key = localDateKey(new Date(reading.timestamp));
     groups.set(key, [...(groups.get(key) ?? []), reading.value]);
   }
   const daily: DailyRow[] = [...groups.entries()].map(([date, values]) => ({
@@ -74,7 +71,7 @@ export function buildReport(
     targetRange,
     from: new Date(from).toISOString(),
     to: new Date(to).toISOString(),
-    tir,
+    stats,
     readingCount: inPeriod.length,
     daily,
     meals: meals.filter((m) => !m.isDemo && inWindow(m.timestamp)).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)),

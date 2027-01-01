@@ -194,3 +194,11 @@ test('cancelling a chime closes its context immediately; repeated open and close
     assert.equal(log.closed, 1, `context ${i} closed exactly once`);
   }
 });
+
+test('future timestamps cannot win the latest-reading selection', () => {
+  const now = Date.parse('2026-11-08T12:00:00Z');
+  const old = { id: 'old', timestamp: '2026-11-08T11:00:00Z' };
+  const future = { id: 'future', timestamp: '2026-11-08T12:01:00Z' };
+  assert.equal(getLatestReading([old, future], now), old);
+  assert.equal(getLatestReading([future], now), null);
+});

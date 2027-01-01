@@ -64,7 +64,8 @@ test('freshness never presents an old reading as current', () => {
   assert.match(status.describeFreshness(iso(125), NOW).label, /Not your current glucose/);
   assert.equal(status.describeFreshness(null, NOW).level, 'unavailable');
   assert.equal(status.describeFreshness('not a date', NOW).level, 'unavailable');
-  assert.equal(status.describeFreshness(iso(-2), NOW).ageMinutes, 0);
+  assert.equal(status.describeFreshness(iso(-2), NOW).ageMinutes, null);
+  assert.equal(status.describeFreshness(iso(-2), NOW).level, 'unavailable');
 });
 
 test('coverage summarises count and span; diagnostics notes are only produced when needed', () => {

@@ -33,7 +33,7 @@ const target = { low: 70, high: 180 };
 function cgm(end, hours, fn = () => 120) {
   const out = [];
   const n = Math.floor((hours * 60) / 5);
-  for (let i = n; i >= 0; i -= 1) out.push({ value: fn(n - i), timestamp: new Date(end - i * 5 * MIN).toISOString() });
+  for (let i = n; i >= 0; i -= 1) out.push({ source: 'nightscout', value: fn(n - i), timestamp: new Date(end - i * 5 * MIN).toISOString() });
   return out;
 }
 const manual = (...pairs) => pairs.map(([value, hoursAgo]) => ({ value, timestamp: new Date(NOW - hoursAgo * 60 * MIN).toISOString() }));
@@ -205,4 +205,31 @@ test('today log counts entries, excludes samples and other days, and avoids dose
   assert.equal('insulinUnits' in s, false);
   assert.equal(today.summarizeTodayLog({ readings: [], meals: [], insulinLogs: [], activityLogs: [] }, now).hasAnyLogs, false);
   assert.match(today.INCOMPLETE_LOG_NOTE, /may not reflect everything/);
+});
+
+test('dense manual, unknown and mixed readings never become time-based sensor statistics', () => {
+  const period = periods.resolvePeriod('today', NOW);
+  for (const source of ['manual', 'csv', undefined]) {
+    const dense = cgm(NOW, 15).map(r => ({ ...r, source }));
+    const result = stats.computePeriodStats(dense, period, target);
+    assert.equal(result.kind, 'intermittent');
+    assert.equal(result.timeInRange, null);
+    assert.equal(result.cv, null);
+    assert.equal(result.gmi, null);
+  }
+  const mixed = cgm(NOW, 15);
+  mixed[10].source = 'manual';
+  assert.equal(stats.computePeriodStats(mixed, period, target).kind, 'intermittent');
+});
+
+test('intermittent shares sum to 100 without inventing in-range readings', () => {
+  const readings = Array.from({ length: 200 }, (_, i) => ({ value: i < 101 ? 60 : 200, timestamp: new Date(NOW - i * MIN).toISOString(), source: 'manual' }));
+  const result = stats.computePeriodStats(readings, periods.resolvePeriod('today', NOW), target);
+  assert.equal(result.recordedShare.inRange, 0);
+  assert.equal(Object.values(result.recordedShare).reduce((a, b) => a + b), 100);
+});
+
+test('time-based buckets honor the selected target even when it crosses fixed severity thresholds', () => {
+  const result = stats.computePeriodStats(cgm(NOW, 15, () => 50), periods.resolvePeriod('today', NOW), { low: 40, high: 180 });
+  assert.equal(result.timeInRange.inRange, 100);
 });

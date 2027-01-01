@@ -51,11 +51,18 @@ function normalizeHeader(value: string): string {
 }
 
 function parseReadingTimestamp(value: string): string | null {
-  const date = new Date(value.trim());
+  const text = value.trim().replace(' ', 'T');
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})?$/.exec(text);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second = '0'] = match;
+  const calendar = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (calendar.getUTCFullYear() !== Number(year) || calendar.getUTCMonth() !== Number(month) - 1 ||
+      calendar.getUTCDate() !== Number(day) || Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return null;
+  const date = new Date(text);
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
-export function parseGlucoseCsv(source: string): CsvGlucoseImport {
+export function parseGlucoseCsv(source: string, now = Date.now()): CsvGlucoseImport {
   if (source.length > 5 * 1024 * 1024) throw new Error('CSV files must be 5 MB or smaller.');
   const rows = parseRows(source.replace(/^\uFEFF/, ''));
   if (rows.length < 2) throw new Error('The CSV must include a header row and at least one data row.');
@@ -82,8 +89,8 @@ export function parseGlucoseCsv(source: string): CsvGlucoseImport {
   const dateIndex = headers.findIndex((header) => header === 'date');
   const timeIndex = headers.findIndex((header) => header === 'time');
   const unitIndex = headers.findIndex((header) => ['unit', 'units'].includes(header));
-  if (valueIndex < 0 || (timestampIndex < 0 && dateIndex < 0)) {
-    throw new Error('Include a glucose/value column and a timestamp or date column in the CSV header.');
+  if (valueIndex < 0 || (timestampIndex < 0 && (dateIndex < 0 || timeIndex < 0))) {
+    throw new Error('Include a glucose/value column and a timestamp or separate date and time columns in the CSV header.');
   }
 
   const readings: GlucoseReading[] = [];
@@ -99,7 +106,7 @@ export function parseGlucoseCsv(source: string): CsvGlucoseImport {
         ? `${row[dateIndex] ?? ''}T${row[timeIndex]}`
         : row[dateIndex] ?? '';
     const timestamp = parseReadingTimestamp(timestampText);
-    if (!timestamp || !Number.isFinite(rawValue)) {
+    if (!timestamp || Date.parse(timestamp) > now || !Number.isFinite(rawValue)) {
       rejectedRows.push(index + 1);
       continue;
     }

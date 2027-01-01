@@ -176,12 +176,16 @@ interface AppContextType {
   // Local data safety
   localDataError: string | null;
   dismissLocalDataError: () => void;
-  importLocalDataBackup: (backup: LocalDataBackup) => void;
+  importLocalDataBackup: (backup: LocalDataBackup, incomingNotes?: NoteLogEntry[]) => void;
   /** Removes every personal record and personal setting from this browser. Returns false if storage failed. */
   deleteAllPersonalData: () => boolean;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+const TRACKED_COLLECTION_KEYS: readonly string[] = [
+  LOCAL_DATA_KEYS.readings, LOCAL_DATA_KEYS.meals, LOCAL_DATA_KEYS.insulin,
+  LOCAL_DATA_KEYS.activity, LOCAL_DATA_KEYS.feedback, LOCAL_DATA_KEYS.notes,
+];
 
 function readPreference<T extends string>(key: string, choices: readonly T[]): T | null {
   const raw = window.localStorage.getItem(key);
@@ -312,6 +316,11 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
   const [notes, setNotes, latestNotes] = useCollection<NoteLogEntry>([]);
   const [localDataError, setLocalDataError] = useState<string | null>(null);
   const blockedLocalDataKeys = useRef(new Set<string>());
+  // Compare against the raw values this tab actually loaded or successfully saved.
+  // A stale tab must not replace an entire health-record collection with an old snapshot.
+  const collectionSnapshots = useRef(new Map<string, string | null>());
+
+  const conflictMessage = 'Saved records changed in another tab or window. Your edit was not saved. Copy your draft somewhere safe, reload this page, then try again.';
 
   // Modals
   const [isHypoModalOpen, setIsHypoModalOpen] = useState(false);
@@ -329,7 +338,14 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     }
 
     try {
-      window.localStorage.setItem(key, JSON.stringify(value));
+      if (TRACKED_COLLECTION_KEYS.includes(key) &&
+          (!collectionSnapshots.current.has(key) || window.localStorage.getItem(key) !== collectionSnapshots.current.get(key))) {
+        setLocalDataError(conflictMessage);
+        return false;
+      }
+      const serialized = JSON.stringify(value);
+      window.localStorage.setItem(key, serialized);
+      if (collectionSnapshots.current.has(key)) collectionSnapshots.current.set(key, serialized);
       return true;
     } catch (error) {
       console.error(`Unable to save local data for "${key}".`, error);
@@ -394,6 +410,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         setCollection: (value: T[]) => void
       ) => {
         const stored = window.localStorage.getItem(key);
+        collectionSnapshots.current.set(key, stored);
         if (stored === null) return;
         try {
           const parsed: unknown = JSON.parse(stored);
@@ -461,7 +478,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         `Some saved ${labels} data could not be read because it was invalid. Those records were left in browser storage, but were not loaded. Export other available records before clearing browser data.`
       );
     }
-  }, [persistLocalValue, setMeals, setInsulinLogs, setActivityLogs, setManualReadings, setFeedbackList]);
+  }, [persistLocalValue, setMeals, setInsulinLogs, setActivityLogs, setManualReadings, setFeedbackList, setNotes]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -535,13 +552,22 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     : dataSource === 'manual'
       ? manualReadings
       : demoReadings;
-  const currentReading = getLatestReading(readings);
+  const usableReadings = React.useMemo(() => dataSource === 'demo' ? readings : readings.filter(reading =>
+    Number.isFinite(reading.value) && reading.value >= 20 && reading.value <= 600 &&
+    Number.isFinite(Date.parse(reading.timestamp)) && Date.parse(reading.timestamp) <= Date.now()
+  ), [dataSource, readings]);
+  const currentReading = getLatestReading(usableReadings);
 
   const addReading = (reading: GlucoseReading): boolean => {
     if (reading.source === 'manual') {
+      const record = { ...reading, id: reading.id ?? recordId('g-manual'), isDemo: false };
+      if (!isManualGlucoseReading(record) || record.value < 20 || record.value > 600 || Date.parse(record.timestamp) > Date.now()) {
+        setLocalDataError('Enter a valid glucose value and a timestamp that is not in the future.');
+        return false;
+      }
       const updated = [
         ...latestManualReadings.current,
-        { ...reading, isDemo: false },
+        record,
       ].sort((first, second) => Date.parse(first.timestamp) - Date.parse(second.timestamp));
       if (!persistLocalValue(LOCAL_DATA_KEYS.readings, updated)) return false;
       setManualReadings(updated);
@@ -567,6 +593,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
       latestManualReadings.current.map((reading) => `${Date.parse(reading.timestamp)}:${reading.value}`)
     );
     const additions = incoming.filter((reading) => {
+      if (!isManualGlucoseReading({ ...reading, source: 'manual', isDemo: false }) || reading.value < 20 || reading.value > 600 || Date.parse(reading.timestamp) > Date.now()) return false;
       const signature = `${Date.parse(reading.timestamp)}:${reading.value}`;
       if (existing.has(signature)) return false;
       existing.add(signature);
@@ -853,12 +880,9 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setMeals(nextMeals);
     setInsulinLogs(nextInsulin);
     setActivityLogs(nextActivities);
-    persistLocalValue(LOCAL_DATA_KEYS.meals, nextMeals.filter((m) => !m.isDemo));
-    persistLocalValue(LOCAL_DATA_KEYS.insulin, nextInsulin.filter((i) => !i.isDemo));
-    persistLocalValue(LOCAL_DATA_KEYS.activity, nextActivities.filter((a) => !a.isDemo));
   };
 
-  const importLocalDataBackup = (backup: LocalDataBackup) => {
+  const importLocalDataBackup = (backup: LocalDataBackup, incomingNotes: NoteLogEntry[] = []) => {
     const nextManualReadings = mergeRecordsById(
       latestManualReadings.current,
       backup.data.manualReadings
@@ -867,27 +891,46 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     const nextInsulinLogs = mergeRecordsById(latestInsulinLogs.current, backup.data.insulinLogs);
     const nextActivityLogs = mergeRecordsById(latestActivityLogs.current, backup.data.activityLogs);
     const nextFeedbackList = mergeRecordsById(latestFeedbackList.current, backup.data.feedbackList);
-    const nextCollections = [
+    const nextNotes = sortNotes(mergeRecordsById(latestNotes.current, incomingNotes));
+    const nextCollections: ReadonlyArray<readonly [string, unknown]> = [
       [LOCAL_DATA_KEYS.readings, nextManualReadings],
       [LOCAL_DATA_KEYS.meals, nextMeals],
       [LOCAL_DATA_KEYS.insulin, nextInsulinLogs],
       [LOCAL_DATA_KEYS.activity, nextActivityLogs],
       [LOCAL_DATA_KEYS.feedback, nextFeedbackList],
-    ] as const;
+      ...(incomingNotes.length ? [[LOCAL_DATA_KEYS.notes, nextNotes] as const] : []),
+    ];
     const previousValues = new Map<string, string | null>();
     const attemptedKeys: string[] = [];
+    const writtenValues = new Map<string, string>();
+    // Preflight before any collection is overwritten, including when a safety-copy
+    // download was awaiting encryption and another tab changed the saved data.
+    for (const [key] of nextCollections) {
+      if (!collectionSnapshots.current.has(key) || window.localStorage.getItem(key) !== collectionSnapshots.current.get(key)) {
+        setLocalDataError(conflictMessage);
+        throw new Error(conflictMessage);
+      }
+    }
     try {
       for (const [key] of nextCollections) {
         previousValues.set(key, window.localStorage.getItem(key));
       }
       for (const [key, value] of nextCollections) {
-        window.localStorage.setItem(key, JSON.stringify(value));
+        if (window.localStorage.getItem(key) !== previousValues.get(key)) throw new Error(conflictMessage);
+        const serialized = JSON.stringify(value);
+        window.localStorage.setItem(key, serialized);
+        writtenValues.set(key, serialized);
         attemptedKeys.push(key);
       }
     } catch (error) {
       let rollbackFailed = false;
       for (const key of attemptedKeys) {
         try {
+          // Never roll back over a change another tab made after this write.
+          if (window.localStorage.getItem(key) !== writtenValues.get(key)) {
+            rollbackFailed = true;
+            continue;
+          }
           const previousValue = previousValues.get(key) ?? null;
           if (previousValue === null) window.localStorage.removeItem(key);
           else window.localStorage.setItem(key, previousValue);
@@ -909,7 +952,11 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     setInsulinLogs(nextInsulinLogs);
     setActivityLogs(nextActivityLogs);
     setFeedbackList(nextFeedbackList);
-    blockedLocalDataKeys.current.clear();
+    if (incomingNotes.length) setNotes(nextNotes);
+    for (const [key] of nextCollections) {
+      collectionSnapshots.current.set(key, writtenValues.get(key)!);
+      blockedLocalDataKeys.current.delete(key);
+    }
     setLocalDataError(null);
   };
 
@@ -923,6 +970,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
     for (const key of keys) {
       try {
         window.localStorage.removeItem(key);
+        if (collectionSnapshots.current.has(key)) collectionSnapshots.current.set(key, null);
       } catch (error) {
         console.error(`Unable to remove "${key}".`, error);
         failed = true;
@@ -977,7 +1025,7 @@ export function AppProvider({ children, teamMembers = [] }: { children: React.Re
         onboardingComplete,
         completeOnboarding,
         saveTargetRange,
-        readings,
+        readings: usableReadings,
         manualReadings,
         importManualReadings,
         deleteManualReading,

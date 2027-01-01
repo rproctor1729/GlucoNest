@@ -4,14 +4,19 @@ import { useMemo } from 'react';
 import { Activity, ArrowDown } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { convertGlucose, formatUnitLabel } from '@/utils/glucoseUtils';
-import { calculateDetailedTIR } from '@/utils/tirCalculator';
+import { computePeriodStats, selectPeriodReadings } from '@/lib/metrics/periodStats';
+import { resolvePeriod } from '@/lib/metrics/periods';
 import { foodObservations, describeObservation, FOOD_OBSERVATION_NOTE } from '@/lib/food/personalResponse';
 import { detectInsights } from '@/lib/insights/patterns';
 
 export default function InsightsSection() {
   const { readings, meals, glucoseUnit, dataSource, targetRange, setActiveSection } = useApp();
-  const personalReadings = useMemo(() => dataSource === 'demo' ? [] : readings.filter(r => !r.isDemo), [readings, dataSource]);
-  const stats = useMemo(() => calculateDetailedTIR(personalReadings, targetRange.low, targetRange.high), [personalReadings, targetRange]);
+  const personalReadings = useMemo(() => dataSource === 'demo' ? [] : readings.filter(r => !r.isDemo && Date.parse(r.timestamp) <= Date.now()), [readings, dataSource]);
+  const stats = useMemo(() => {
+    const period = resolvePeriod('14d', Date.now())!;
+    return computePeriodStats(selectPeriodReadings(personalReadings, period), period, targetRange);
+  }, [personalReadings, targetRange]);
+  const rangeShare = stats.timeInRange ?? stats.recordedShare;
   const observations = useMemo(() => foodObservations(meals, personalReadings), [meals, personalReadings]);
   const fmtUnit = (value: number) => `${convertGlucose(value, glucoseUnit)} ${formatUnitLabel(glucoseUnit)}`;
   const unit = formatUnitLabel(glucoseUnit);
@@ -21,9 +26,9 @@ export default function InsightsSection() {
     [personalReadings, targetRange, glucoseUnit]
   );
   const metrics = [
-    { label: 'Average glucose', value: stats.totalReadings ? `${fmt(stats.meanGlucose)} ${unit}` : '—', note: `${stats.totalReadings} valid readings in your active source.` },
-    { label: 'Time in your range', value: stats.hasSufficientData ? `${stats.inRangePercent}%` : '—', note: `${fmt(targetRange.low)}–${fmt(targetRange.high)} ${unit}` },
-    { label: 'Glucose variability', value: stats.hasSufficientVariabilityData ? `${stats.coefficientOfVariation}%` : '—', note: 'Coefficient of variation (CV).' },
+    { label: 'Average glucose', value: stats.mean !== null ? `${fmt(stats.mean)} ${unit}` : '—', note: `${stats.readingCount} valid readings in the last 14 days.` },
+    { label: stats.kind === 'intermittent' ? 'Recorded readings in range' : 'Time in your range', value: rangeShare ? `${rangeShare.inRange}%` : '—', note: `${fmt(targetRange.low)}–${fmt(targetRange.high)} ${unit}` },
+    { label: 'Glucose variability', value: stats.cv !== null ? `${stats.cv}%` : '—', note: 'Coefficient of variation (CV).' },
   ];
 
   const scrollToSection = (id: string) => {
@@ -77,24 +82,26 @@ export default function InsightsSection() {
           </section>
 
           <section className="nest-card p-5 sm:p-6">
-            <h2 className="text-lg font-semibold">Glucose range breakdown</h2>
-            {stats.hasSufficientData ? (
+            <h2 className="text-lg font-semibold">{stats.kind === 'intermittent' ? 'Share of recorded readings' : 'Glucose range breakdown'} · last 14 days</h2>
+            {rangeShare ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                  Below range: <strong>{stats.timeBelowRangePercent}%</strong>
+                  Below range: <strong>{rangeShare.below}%</strong>
                 </p>
                 <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                  Within range: <strong>{stats.inRangePercent}%</strong>
+                  Within range: <strong>{rangeShare.inRange}%</strong>
                 </p>
                 <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                  Above range: <strong>{stats.timeAboveRangePercent}%</strong>
+                  Above range: <strong>{rangeShare.above}%</strong>
                 </p>
               </div>
             ) : (
               <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                At least 12 hours of usable, closely spaced readings are needed for time-based percentages. Current coverage: {Math.floor(stats.coverageMinutes / 60)} hours.
+                Time-based percentages are unavailable for this period.
               </p>
             )}
+            {stats.coveragePercent !== null && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Sensor coverage: {stats.coveragePercent}%.</p>}
+            {stats.withheld.map(reason => <p key={reason} className="mt-2 text-xs text-slate-500 dark:text-slate-400">{reason}</p>)}
           </section>
 
           <section className="nest-card p-5 sm:p-6" aria-labelledby="patterns-title">

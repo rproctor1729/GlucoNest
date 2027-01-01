@@ -17,6 +17,7 @@ export interface StatsReading {
   value: number;
   timestamp: string;
   isDemo?: boolean;
+  source?: 'nightscout' | 'csv' | 'manual';
 }
 
 export type StatsKind = 'none' | 'intermittent' | 'continuous';
@@ -87,19 +88,27 @@ export function computePeriodStats(
 
   const times = selected.map((reading) => Date.parse(reading.timestamp));
   const gaps = times.slice(1).map((time, index) => (time - times[index]) / 60000);
-  const continuous = selected.length >= CONTINUOUS_MIN_READINGS && median(gaps) <= CONTINUOUS_MAX_MEDIAN_GAP_MINUTES;
+  // Cadence alone cannot establish sensor provenance. Unknown, manual and CSV
+  // sources are treated as intermittent, even if they were entered five minutes apart.
+  const sensorOnly = selected.every(reading => reading.source === 'nightscout' ||
+    (options.includeSample && reading.isDemo));
+  const continuous = sensorOnly && selected.length >= CONTINUOUS_MIN_READINGS && median(gaps) <= CONTINUOUS_MAX_MEDIAN_GAP_MINUTES;
   const values = selected.map((reading) => reading.value);
 
   if (!continuous) {
     const below = values.filter((v) => v < target.low).length;
     const above = values.filter((v) => v > target.high).length;
-    const pct = (count: number) => Math.round((count / values.length) * 100);
-    const belowPct = pct(below);
-    const abovePct = pct(above);
+    const exact = [below, values.length - below - above, above].map(count => count / values.length * 100);
+    const rounded = exact.map(Math.floor);
+    const order = exact.map((pct, index) => ({ index, remainder: pct - rounded[index] }))
+      .sort((a, b) => b.remainder - a.remainder);
+    const remaining = 100 - rounded.reduce((sum, pct) => sum + pct, 0);
+    for (const { index } of order.slice(0, remaining)) rounded[index] += 1;
+    const [belowPct, inRangePct, abovePct] = rounded;
     return {
       ...base,
       kind: 'intermittent',
-      recordedShare: { below: belowPct, above: abovePct, inRange: Math.max(0, 100 - belowPct - abovePct) },
+      recordedShare: { below: belowPct, above: abovePct, inRange: inRangePct },
       mean: Math.round(values.reduce((sum, v) => sum + v, 0) / values.length),
       min: Math.min(...values),
       max: Math.max(...values),
