@@ -11,8 +11,7 @@ export interface FaqItem {
 }
 
 export const faqCopy = {
-  eyebrow: 'A FEW THINGS TO KNOW',
-  heading: 'Make yourself at home.',
+  heading: 'Before you start',
   cardsLabel: 'Key answers',
 } as const;
 

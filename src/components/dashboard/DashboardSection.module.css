@@ -18,6 +18,7 @@
 .readingTimestamp { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 9px; }
 .readingTimestamp > span:last-child { font-size: 8px; letter-spacing: .09em; font-weight: 600; }
 .rangePanel { padding: 24px 26px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.rangePanel dl > div { min-width: 0; overflow-wrap: anywhere; }
 .rangeHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .rangeHeading h2 { font-size: 26px; font-weight: 450; margin-top: 4px; letter-spacing: -.035em; }
 .chartPanel { padding: 30px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
@@ -70,8 +71,8 @@
 .targetToggle > span { height: 6px; width: 6px; border-radius: 50%; }
 .navigatorHint { font-size: 12px; line-height: 1.7; margin-top: -9px; }
 @media (max-width: 767px) {
-  .chartPanel { margin: 0 24px; padding: 25px 0; }
-  .rangePanel { padding-top: 24px; padding-bottom: 25px; }
+  .chartPanel { margin: 0; padding: 22px 12px; }
+  .rangePanel { padding-top: 20px; padding-bottom: 20px; }
   .chartCanvas { height: 310px; }
   .periodStats { gap: 15px; }
   .periodStats > small { width: 100%; }
