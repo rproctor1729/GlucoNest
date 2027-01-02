@@ -98,7 +98,7 @@ export default function HeroCarousel() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img ref={image} key={slide.id} src={`/images/hero/${slide.id}-1080.webp`}
         srcSet={`/images/hero/${slide.id}-720.webp 720w, /images/hero/${slide.id}-1080.webp 1080w`}
-        sizes="(max-width: 767px) 88vw, (max-width: 1150px) 45vw, 540px"
+        sizes="(max-width: 767px) 88vw, (max-width: 1150px) 52vw, 660px"
         width={1080} height={slide.height} alt={slide.alt}
         fetchPriority={active === 0 ? 'high' : 'auto'} className={styles.photo}
         style={{ objectPosition: slide.position }} draggable={false}
@@ -106,11 +106,9 @@ export default function HeroCarousel() {
         onError={() => { setReady(false); setFailed(true); setRequested(false); }}
       />
       {failed && <span className={styles.unavailable}>Photo unavailable</span>}
-      <div className={styles.shade} aria-hidden="true" />
-      <div className={styles.caption}><p>{slide.title}</p></div>
     </div>
     <div className={styles.controls}>
-      <span className={styles.count} aria-hidden="true">{active + 1} / {slides.length}</span>
+      <p className={styles.caption}>{slide.title}</p>
       <button type="button" className={styles.control} aria-label="Previous photo" onClick={() => move(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
       <button type="button" className={styles.control} aria-label="Next photo" onClick={() => move(1)}><ChevronRight size={20} aria-hidden="true" /></button>
       <button type="button" className={styles.control} aria-label={requested ? 'Pause slideshow' : 'Play slideshow'}

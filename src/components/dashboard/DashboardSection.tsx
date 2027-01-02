@@ -166,7 +166,7 @@ export default function DashboardSection() {
             </div>
             <div className={styles.rangePanel}>
               <div className={styles.rangeHeading}><h2>Reading details</h2></div>
-              <dl className="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 <div><dt className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">Recorded</dt><dd className="font-medium text-slate-900 dark:text-white">{latestReadingTime}</dd></div>
                 <div><dt className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">Data source</dt><dd className="font-medium text-slate-900 dark:text-white">{sourceName}</dd></div>
                 <div><dt className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-400">Freshness</dt><dd className="font-medium text-slate-900 dark:text-white">{dataSource === 'demo' ? 'Sample data' : freshness.label}</dd></div>
@@ -179,7 +179,6 @@ export default function DashboardSection() {
 
         </> : <div className={styles.emptyState}><span className={styles.emptyIcon + ' text-nest-600 bg-nest-50 dark:text-nest-300 dark:bg-nest-950'}><Activity size={38} strokeWidth={1.3} /></span><h2>No glucose readings available</h2><p className="text-slate-600 dark:text-slate-400">{isNightscoutConnected ? 'The connected instance returned no valid readings. Refresh above to try again.' : 'Add a reading in Quick Log, or use the data connection above to import your readings.'} Sample readings are kept separate from your own data.</p><button type="button" className="button-primary" onClick={() => setActiveSection('quick-log')}>Open Quick Log <ArrowUpRight size={16} /></button></div>}
       </section>
-      <PeriodStatsPanel />
       {currentReading && <div className={`${styles.chartPanel} border-slate-100 dark:border-slate-800`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
@@ -398,6 +397,7 @@ export default function DashboardSection() {
           </span>
         </div>
       </div>}
+      <PeriodStatsPanel />
       {currentReading && (
         <details
           className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[var(--surface)] p-4 text-xs"

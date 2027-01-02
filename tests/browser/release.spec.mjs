@@ -169,6 +169,14 @@ test('home requests one responsive hero photo and supports intentional rotation 
   const carousel = page.getByRole('region', { name: 'Everyday life with type 1', exact: true });
   const photo = carousel.getByRole('img');
   await expect(carousel).toBeVisible();
+  // The caption remains readable on the page surface, not on the photograph.
+  const caption = carousel.getByText('Insulin in everyday life', { exact: true });
+  await expect(caption).toBeVisible();
+  const photoBounds = await photo.boundingBox();
+  const captionBounds = await caption.boundingBox();
+  expect(captionBounds.y).toBeGreaterThanOrEqual(photoBounds.y + photoBounds.height - 1);
+  await expect(page.locator('#discover > a')).toHaveCount(2);
+  await expect(page.getByRole('link', { name: 'Export a backup', exact: true })).toHaveAttribute('href', '#devices');
   await expect(photo).toHaveCount(1);
   await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   const resources = await page.evaluate(() => performance.getEntriesByType('resource')
@@ -200,6 +208,8 @@ test('narrow and landscape layouts keep navigation, settings and offline status 
   await expect(page.getByRole('heading', { name: 'Everyday life with type 1 diabetes.' })).toBeVisible();
   await noHorizontalOverflow(page);
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(320);
+  const primaryAction = page.getByRole('button', { name: 'Open My Day' });
+  await expect(primaryAction).toBeInViewport({ ratio: 1 });
   for (const name of ['Preferences', 'Hypo SOS', 'Open navigation']) {
     const button = page.getByRole('button', { name, exact: true });
     await expect(button).toBeVisible();
@@ -215,6 +225,13 @@ test('narrow and landscape layouts keep navigation, settings and offline status 
   const overview = page.getByRole('region', { name: 'Glucose overview' });
   await expect(overview).toHaveCSS('border-top-width', '1px');
   await expect(page.locator('.recharts-wrapper').first()).toBeVisible();
+  const chart = page.getByRole('region', { name: 'Glucose chart', exact: true });
+  const statistics = page.locator('#period-stats-title');
+  await expect(statistics).toBeVisible();
+  expect((await chart.boundingBox()).y).toBeLessThan((await statistics.boundingBox()).y);
+  const quickNav = page.getByRole('navigation', { name: 'Quick navigation' });
+  await expect(quickNav.getByRole('button', { name: 'Food Library', exact: true })).toHaveText('Food');
+  await expect(quickNav.getByRole('button', { name: 'T1D Knowledge Hub', exact: true })).toHaveText('Knowledge');
   await noHorizontalOverflow(page);
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(320);
   await page.getByRole('button', { name: 'Custom range', exact: true }).click();

@@ -1,7 +1,6 @@
 export const featureCopy = {
   sectionLabel: 'Explore GlucoNest features',
-  foodCaption: 'Food is more than a number, too.',
-  foodEyebrow: 'FAMILIAR FOOD. A FRESH PERSPECTIVE.',
+  foodCaption: 'A South Indian meal',
   foodAlt: 'South Indian meal with idli, dosa, pesarattu, rice, curd, coconut chutney, and sambar',
   loading: 'Loading preview…',
   error: 'Preview unavailable. Open the feature to continue.',
